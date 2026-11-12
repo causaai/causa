@@ -78,6 +78,9 @@ class DiagnosticServiceImplTest {
     private jakarta.enterprise.inject.Instance<com.causa.core.services.validation.RcaValidator> rcaValidatorInstance;
 
     @Mock
+    private jakarta.enterprise.inject.Instance<com.causa.core.services.validation.EvidenceRanker> evidenceRankerInstance;
+
+    @Mock
     private jakarta.enterprise.inject.Instance<com.causa.core.services.evidence.EvidenceHarvester> evidenceHarvesters;
 
     @Mock
@@ -93,6 +96,7 @@ class DiagnosticServiceImplTest {
         org.mockito.Mockito.when(rcaValidatorInstance.isResolvable()).thenReturn(false);
         // Return empty list by default — no Jira configured unless a specific test overrides this
         lenient().when(externalConfigCache.getByCategory(PlatformCategory.INTEGRATION)).thenReturn(List.of());
+        org.mockito.Mockito.when(evidenceRankerInstance.isResolvable()).thenReturn(false);
         diagnosticService = new DiagnosticServiceImpl(
                 diagnosticRepository,
                 alertRepository,
@@ -106,6 +110,7 @@ class DiagnosticServiceImplTest {
                 evidenceHarvesters,
                 externalConfigCache,
                 jiraClient
+                evidenceRankerInstance
         );
     }
 
