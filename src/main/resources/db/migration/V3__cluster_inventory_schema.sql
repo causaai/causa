@@ -32,10 +32,18 @@
 --     last_seen_at = clock_timestamp() in their ON CONFLICT ... DO UPDATE clause, and
 --     the sync marker must be taken from the database clock (SELECT clock_timestamp()),
 --     not the application clock, so both sides compare the same clock.
+--     The marker must also be taken BEFORE the cluster is listed: every resource that is
+--     live when the sync lists the cluster is then upserted after the marker (last_seen_at
+--     > marker), and any resource created later arrives as a watch event after the marker.
+--     So only resources that are really gone from the cluster keep an older last_seen_at.
 --   * k8s_created_at is the resource's creationTimestamp from the cluster;
 --     created_at / updated_at track the cache row itself. updated_at is
 --     maintained by a BEFORE UPDATE trigger, so upserts (ON CONFLICT DO UPDATE)
---     never leave it at its insert-time default.
+--     never leave it at its insert-time default. The trigger and the created_at /
+--     updated_at defaults use clock_timestamp() (not CURRENT_TIMESTAMP, which is frozen
+--     at transaction start) so a transaction that waited on a row lock cannot write an
+--     older updated_at over a newer one, and rows inserted by a long transaction get
+--     their real insert time.
 -- =============================================================================
 
 
@@ -45,7 +53,7 @@
 
 CREATE OR REPLACE FUNCTION cluster_inventory_set_updated_at() RETURNS trigger AS $$
 BEGIN
-    NEW.updated_at = CURRENT_TIMESTAMP;
+    NEW.updated_at = clock_timestamp();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -63,8 +71,8 @@ CREATE TABLE IF NOT EXISTS cluster_namespaces (
     k8s_created_at TIMESTAMP WITH TIME ZONE,
     labels        JSONB                    NOT NULL DEFAULT '{}'::jsonb,
     last_seen_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
-    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
+    updated_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
 
     CONSTRAINT pk_cluster_namespaces      PRIMARY KEY (id),
     CONSTRAINT uq_cluster_namespaces_name UNIQUE (name)
@@ -101,8 +109,8 @@ CREATE TABLE IF NOT EXISTS cluster_workloads (
     containers          JSONB                    NOT NULL DEFAULT '[]'::jsonb,
     pod_names           JSONB                    NOT NULL DEFAULT '[]'::jsonb,
     last_seen_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
-    created_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
+    updated_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
 
     CONSTRAINT pk_cluster_workloads           PRIMARY KEY (id),
     CONSTRAINT uq_cluster_workloads_identity  UNIQUE (namespace, kind, api_group, name),
@@ -135,8 +143,8 @@ CREATE TABLE IF NOT EXISTS cluster_datasources (
     labels           JSONB                    NOT NULL DEFAULT '{}'::jsonb,
     k8s_created_at   TIMESTAMP WITH TIME ZONE,
     last_seen_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
-    created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
+    updated_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
 
     CONSTRAINT pk_cluster_datasources          PRIMARY KEY (id),
     CONSTRAINT uq_cluster_datasources_identity UNIQUE (namespace, type, name)
