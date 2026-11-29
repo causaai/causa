@@ -141,6 +141,7 @@ class JiraClientTest {
         assertEquals(Optional.of(baseUrl + "/browse/KRUIZE-7"), found);
         assertEquals("/rest/api/3/search/jql", path.get());
         String jql = MAPPER.readTree(body.get()).path("jql").asText();
+        assertTrue(jql.contains("labels = \"causa-diagnosis\""));
         assertTrue(jql.contains("labels = \"alrt_1\""));
         assertTrue(jql.endsWith("ORDER BY created ASC"));
     }
@@ -158,18 +159,23 @@ class JiraClientTest {
     }
 
     @Test
-    @DisplayName("Search treats a missing issues array or a blank key as 'not found' and invalid JSON as an error")
-    void searchEdgeCases() {
-        responseJson = "{}";
+    @DisplayName("Search returns empty only for a well-formed empty issues array")
+    void searchEmptyArrayMeansNotFound() {
+        responseJson = "{\"issues\":[]}";
         assertTrue(client.findTicketByAlertId(config("PAT", null), "a").isEmpty());
+    }
 
-        responseJson = "{\"issues\":[{\"key\":\"\"}]}";
-        assertTrue(client.findTicketByAlertId(config("PAT", null), "a").isEmpty());
-
-        responseJson = "not json";
-        DiagnosticException ex = assertThrows(DiagnosticException.class,
-                () -> client.findTicketByAlertId(config("PAT", null), "a"));
-        assertEquals("JIRA_API_ERROR", ex.getErrorType());
+    @Test
+    @DisplayName("Search raises JIRA_API_ERROR for a missing/non-array issues field, a blank key or invalid JSON")
+    void searchMalformedResponsesAreInconclusive() {
+        for (String malformed : new String[] {
+                "{}", "{\"issues\":null}", "{\"issues\":\"x\"}", "{\"issues\":[{\"key\":\"\"}]}",
+                "{\"issues\":[{}]}", "not json"}) {
+            responseJson = malformed;
+            DiagnosticException ex = assertThrows(DiagnosticException.class,
+                    () -> client.findTicketByAlertId(config("PAT", null), "a"), malformed);
+            assertEquals("JIRA_API_ERROR", ex.getErrorType(), malformed);
+        }
     }
 
     @Test

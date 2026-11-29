@@ -113,11 +113,15 @@ public class JiraClient {
     }
 
     /**
-     * Finds the oldest issue previously created for the alert (by its alert-id label), so a ticket
-     * whose URL was never persisted is reused instead of duplicated.
+     * Finds the oldest Causa-created issue (carrying both {@value #DIAGNOSIS_LABEL} and the
+     * alert-id label) previously created for the alert, so a ticket whose URL was never persisted
+     * is reused instead of duplicated. Requiring {@value #DIAGNOSIS_LABEL} keeps unrelated issues
+     * that happen to carry the same label from being adopted.
      *
-     * @throws DiagnosticException if the config is incomplete or the Jira call fails; callers must
-     *         not create a ticket in that case, as the existence check is then inconclusive
+     * @return the browse URL, or empty only when Jira answered with a well-formed, empty result
+     * @throws DiagnosticException if the config is incomplete, the Jira call fails or the response
+     *         is malformed; callers must not create a ticket in that case, as the existence check
+     *         is then inconclusive
      */
     public Optional<String> findTicketByAlertId(ExternalConfig jiraConfig, String alertId) {
         Flavor flavor     = Flavor.of(jiraConfig);
@@ -126,25 +130,33 @@ public class JiraClient {
         String projectKey = resolveProjectKey(jiraConfig);
 
         ObjectNode body = MAPPER.createObjectNode();
-        body.put("jql", "project = \"" + projectKey + "\" AND labels = \"" + alertLabel(alertId)
-            + "\" ORDER BY created ASC");
+        body.put("jql", "project = \"" + projectKey + "\" AND labels = \"" + DIAGNOSIS_LABEL
+            + "\" AND labels = \"" + alertLabel(alertId) + "\" ORDER BY created ASC");
         body.put("maxResults", 1);
         body.putArray("fields").add("key");
 
         String responseBody = post(baseUrl + flavor.apiPath + flavor.searchPath, authHeader, body.toString());
+        JsonNode issues;
         try {
-            JsonNode issues = MAPPER.readTree(responseBody).path("issues");
-            if (!issues.isArray() || issues.isEmpty()) {
-                return Optional.empty();
-            }
-            String issueKey = issues.get(0).path("key").asText();
-            return issueKey.isBlank()
-                ? Optional.empty()
-                : Optional.of(baseUrl + "/browse/" + issueKey);
+            issues = MAPPER.readTree(responseBody).path("issues");
         } catch (Exception e) {
             throw new DiagnosticException(
                 "Failed to parse Jira search response: " + e.getMessage(), "JIRA_API_ERROR", e);
         }
+        // Only a well-formed empty array proves "no ticket"; anything else is inconclusive
+        if (!issues.isArray()) {
+            throw new DiagnosticException(
+                "Jira search response is missing the 'issues' array", "JIRA_API_ERROR");
+        }
+        if (issues.isEmpty()) {
+            return Optional.empty();
+        }
+        String issueKey = issues.get(0).path("key").asText();
+        if (issueKey.isBlank()) {
+            throw new DiagnosticException(
+                "Jira search response contains an issue without a key", "JIRA_API_ERROR");
+        }
+        return Optional.of(baseUrl + "/browse/" + issueKey);
     }
 
     /**
