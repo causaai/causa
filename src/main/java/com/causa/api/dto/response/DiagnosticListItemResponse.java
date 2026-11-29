@@ -3,6 +3,7 @@ package com.causa.api.dto.response;
 import com.causa.core.domain.Alert;
 import com.causa.core.domain.Diagnostic;
 import com.causa.core.domain.RootCauseAnalysis;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.time.Instant;
@@ -45,9 +46,11 @@ public record DiagnosticListItemResponse(
     Instant date,
 
     @JsonProperty("ticket_link")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     String ticketLink,
 
     @JsonProperty("ticket_tracker")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
     List<String> ticketTracker
 
 ) {

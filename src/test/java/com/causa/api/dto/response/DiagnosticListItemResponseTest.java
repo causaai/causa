@@ -5,6 +5,9 @@ import com.causa.common.constants.AlertConstants.AlertStatus;
 import com.causa.common.constants.DiagnosticConstants.DiagnosticStatus;
 import com.causa.core.domain.Alert;
 import com.causa.core.domain.Diagnostic;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -69,6 +72,36 @@ class DiagnosticListItemResponseTest {
             assertEquals(List.of(), response.ticketTracker());
         }
 
+        @Test
+        @DisplayName("Should omit ticket_link and ticket_tracker from JSON when they are null or empty")
+        void shouldOmitEmptyTicketFieldsFromJson() throws Exception {
+            ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+            Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
+
+            JsonNode json = mapper.readTree(mapper.writeValueAsString(
+                    DiagnosticListItemResponse.from(d, buildAlert("alert-1"), "cluster", List.of())));
+
+            assertFalse(json.has("ticket_link"));
+            assertFalse(json.has("ticket_tracker"));
+            // other null fields are unaffected
+            assertTrue(json.has("issue"));
+            assertTrue(json.get("issue").isNull());
+        }
+
+        @Test
+        @DisplayName("Should include ticket_link and ticket_tracker in JSON when populated")
+        void shouldIncludePopulatedTicketFieldsInJson() throws Exception {
+            ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+            Diagnostic d = Diagnostic.builder().diagnosticId("diag-1").alertId("alert-1")
+                    .status(DiagnosticStatus.COMPLETED).generatedAt(Instant.parse("2025-06-01T12:00:00Z"))
+                    .ticketLink("https://jira.example.com/browse/OPS-1").build();
+
+            JsonNode json = mapper.readTree(mapper.writeValueAsString(
+                    DiagnosticListItemResponse.from(d, buildAlert("alert-1"), "cluster", List.of("JIRA"))));
+
+            assertEquals("https://jira.example.com/browse/OPS-1", json.path("ticket_link").asText());
+            assertEquals("JIRA", json.path("ticket_tracker").get(0).asText());
+        }
 
         @Test
         @DisplayName("Should map diagnostic id and status")
