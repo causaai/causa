@@ -32,10 +32,16 @@
 --     last_seen_at = clock_timestamp() in their ON CONFLICT ... DO UPDATE clause, and
 --     the sync marker must be taken from the database clock (SELECT clock_timestamp()),
 --     not the application clock, so both sides compare the same clock.
+--     The marker must also be taken BEFORE the cluster is listed: every resource that is
+--     live when the sync lists the cluster is then upserted after the marker (last_seen_at
+--     > marker), and any resource created later arrives as a watch event after the marker.
+--     So only resources that are really gone from the cluster keep an older last_seen_at.
 --   * k8s_created_at is the resource's creationTimestamp from the cluster;
 --     created_at / updated_at track the cache row itself. updated_at is
 --     maintained by a BEFORE UPDATE trigger, so upserts (ON CONFLICT DO UPDATE)
---     never leave it at its insert-time default.
+--     never leave it at its insert-time default. The trigger uses clock_timestamp()
+--     (not CURRENT_TIMESTAMP) so a transaction that waited on a row lock cannot
+--     write an older updated_at over a newer one.
 -- =============================================================================
 
 
@@ -45,7 +51,7 @@
 
 CREATE OR REPLACE FUNCTION cluster_inventory_set_updated_at() RETURNS trigger AS $$
 BEGIN
-    NEW.updated_at = CURRENT_TIMESTAMP;
+    NEW.updated_at = clock_timestamp();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
