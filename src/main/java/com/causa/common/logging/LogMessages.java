@@ -347,6 +347,44 @@ public final class LogMessages {
     }
 
     /**
+     * Cluster inventory discovery, watcher and API log messages.
+     */
+    public static final class Inventory {
+        private Inventory() {}
+
+        // Discovery
+        public static final String NAMESPACE_DISCOVERY_FAILED  = "Failed to discover namespaces from cluster";
+        public static final String WORKLOAD_DISCOVERY_FAILED   = "Failed to discover workloads from cluster";
+        public static final String DATASOURCE_DISCOVERY_FAILED = "Failed to discover datasources from cluster";
+        public static final String OPENSHIFT_API_UNAVAILABLE   = "OpenShift API not available, skipping OpenShift-specific discovery";
+        public static final String CRD_QUERY_SKIPPED           = "Prometheus Operator CRD query skipped";
+
+        // Watcher lifecycle
+        public static final String WATCHER_DISABLED     = "Cluster watcher disabled by configuration";
+        public static final String WATCHER_STARTING     = "Starting cluster watchers";
+        public static final String WATCHER_STARTED      = "Cluster watchers started";
+        public static final String WATCHER_START_FAILED = "Could not start cluster watchers";
+        public static final String WATCHER_STOPPING     = "Stopping cluster watchers";
+        public static final String WATCHER_STOPPED      = "Cluster watchers stopped";
+        public static final String WATCHER_CLOSED       = "Cluster watch closed";
+        public static final String WATCHER_RECONNECTING = "Reconnecting cluster watch";
+
+        // Watch events and DB sync
+        public static final String WATCH_EVENT_RECEIVED       = "Cluster watch event received";
+        public static final String WATCH_EVENT_PERSISTED      = "Cluster watch event persisted";
+        public static final String WATCH_EVENT_PERSIST_FAILED = "Failed to persist cluster watch event";
+
+        // Inventory reads / refresh / reconciliation
+        public static final String INVENTORY_REQUEST         = "GET /api/v1/cluster/inventory request received";
+        public static final String INVENTORY_SERVED_FROM_DB  = "Cluster inventory served from database cache";
+        public static final String INVENTORY_REFRESH_STARTED = "Cluster inventory live refresh started";
+        public static final String INVENTORY_REFRESH_DONE    = "Cluster inventory live refresh completed";
+        public static final String INVENTORY_REFRESH_FAILED  = "Cluster inventory live refresh failed";
+        public static final String RECONCILE_COMPLETED       = "Cluster inventory reconciliation completed";
+        public static final String RECONCILE_FAILED          = "Cluster inventory reconciliation failed";
+    }
+
+    /**
      * Pagination-related log messages.
      */
     public static final class Pagination {
