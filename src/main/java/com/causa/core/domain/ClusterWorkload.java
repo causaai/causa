@@ -16,11 +16,12 @@ import java.util.Objects;
  * @param namespace         namespace name
  * @param name              workload name
  * @param kind              workload kind
- * @param apiGroup          API group; empty string for the core group (never {@code null})
+ * @param apiGroup          API group; empty string for the core group (never {@code null}). Derived from
+ *                          {@code kind} when {@code null}; an explicit value must equal {@code kind}'s group
  * @param status            derived status, e.g. Healthy, Degraded, Running
- * @param desiredReplicas   desired replica count
- * @param readyReplicas     ready replica count
- * @param availableReplicas available replica count
+ * @param desiredReplicas   desired replica count (non-negative)
+ * @param readyReplicas     ready replica count (non-negative)
+ * @param availableReplicas available replica count (non-negative)
  * @param k8sCreatedAt      creationTimestamp from the cluster; may be {@code null}
  * @param labels            workload labels (never {@code null})
  * @param containers        container details (never {@code null})
@@ -55,10 +56,24 @@ public record ClusterWorkload(
         Objects.requireNonNull(name, "name cannot be null");
         Objects.requireNonNull(kind, "kind cannot be null");
         Objects.requireNonNull(status, "status cannot be null");
-        apiGroup   = apiGroup == null ? kind.getApiGroup() : apiGroup;
+        if (apiGroup == null) {
+            apiGroup = kind.getApiGroup();
+        } else if (!apiGroup.equals(kind.getApiGroup())) {
+            throw new IllegalArgumentException(
+                "apiGroup '" + apiGroup + "' does not match kind " + kind + " (expected '" + kind.getApiGroup() + "')");
+        }
+        requireNonNegative(desiredReplicas, "desiredReplicas");
+        requireNonNegative(readyReplicas, "readyReplicas");
+        requireNonNegative(availableReplicas, "availableReplicas");
         labels     = labels == null ? Map.of() : Map.copyOf(labels);
         containers = containers == null ? List.of() : List.copyOf(containers);
         podNames   = podNames == null ? List.of() : List.copyOf(podNames);
+    }
+
+    private static void requireNonNegative(int value, String field) {
+        if (value < 0) {
+            throw new IllegalArgumentException(field + " cannot be negative: " + value);
+        }
     }
 
     /**
@@ -67,7 +82,7 @@ public record ClusterWorkload(
      * @param name              container name
      * @param image             container image
      * @param ready             readiness
-     * @param restartCount      restarts reported by the pod status
+     * @param restartCount      restarts reported by the pod status (non-negative)
      * @param resourcesRequests resource requests (never {@code null})
      * @param resourcesLimits   resource limits (never {@code null})
      */
@@ -80,6 +95,9 @@ public record ClusterWorkload(
             Map<String, String> resourcesLimits
     ) {
         public Container {
+            if (restartCount < 0) {
+                throw new IllegalArgumentException("restartCount cannot be negative: " + restartCount);
+            }
             resourcesRequests = resourcesRequests == null ? Map.of() : Map.copyOf(resourcesRequests);
             resourcesLimits   = resourcesLimits == null ? Map.of() : Map.copyOf(resourcesLimits);
         }

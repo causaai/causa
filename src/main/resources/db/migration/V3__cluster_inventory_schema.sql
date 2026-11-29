@@ -33,8 +33,22 @@
 --     the sync marker must be taken from the database clock (SELECT clock_timestamp()),
 --     not the application clock, so both sides compare the same clock.
 --   * k8s_created_at is the resource's creationTimestamp from the cluster;
---     created_at / updated_at track the cache row itself.
+--     created_at / updated_at track the cache row itself. updated_at is
+--     maintained by a BEFORE UPDATE trigger, so upserts (ON CONFLICT DO UPDATE)
+--     never leave it at its insert-time default.
 -- =============================================================================
+
+
+-- =============================================================================
+-- 0. SHARED TRIGGER FUNCTION
+-- =============================================================================
+
+CREATE OR REPLACE FUNCTION cluster_inventory_set_updated_at() RETURNS trigger AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
 
 
 -- =============================================================================
@@ -58,6 +72,10 @@ CREATE TABLE IF NOT EXISTS cluster_namespaces (
 
 CREATE INDEX IF NOT EXISTS idx_cluster_namespaces_category  ON cluster_namespaces (category);
 CREATE INDEX IF NOT EXISTS idx_cluster_namespaces_last_seen ON cluster_namespaces (last_seen_at);
+
+CREATE TRIGGER trg_cluster_namespaces_updated_at
+    BEFORE UPDATE ON cluster_namespaces
+    FOR EACH ROW EXECUTE FUNCTION cluster_inventory_set_updated_at();
 
 
 -- =============================================================================
@@ -87,12 +105,18 @@ CREATE TABLE IF NOT EXISTS cluster_workloads (
     updated_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT pk_cluster_workloads           PRIMARY KEY (id),
-    CONSTRAINT uq_cluster_workloads_identity  UNIQUE (namespace, kind, api_group, name)
+    CONSTRAINT uq_cluster_workloads_identity  UNIQUE (namespace, kind, api_group, name),
+    CONSTRAINT ck_cluster_workloads_replicas_non_negative
+        CHECK (desired_replicas >= 0 AND ready_replicas >= 0 AND available_replicas >= 0)
 );
 
 -- The unique constraint above also serves (namespace) and (namespace, kind) prefix lookups.
 CREATE INDEX IF NOT EXISTS idx_cluster_workloads_kind      ON cluster_workloads (kind);
 CREATE INDEX IF NOT EXISTS idx_cluster_workloads_last_seen ON cluster_workloads (last_seen_at);
+
+CREATE TRIGGER trg_cluster_workloads_updated_at
+    BEFORE UPDATE ON cluster_workloads
+    FOR EACH ROW EXECUTE FUNCTION cluster_inventory_set_updated_at();
 
 
 -- =============================================================================
@@ -120,3 +144,7 @@ CREATE TABLE IF NOT EXISTS cluster_datasources (
 
 CREATE INDEX IF NOT EXISTS idx_cluster_datasources_type      ON cluster_datasources (type);
 CREATE INDEX IF NOT EXISTS idx_cluster_datasources_last_seen ON cluster_datasources (last_seen_at);
+
+CREATE TRIGGER trg_cluster_datasources_updated_at
+    BEFORE UPDATE ON cluster_datasources
+    FOR EACH ROW EXECUTE FUNCTION cluster_inventory_set_updated_at();
