@@ -382,11 +382,6 @@ public final class LogMessages {
         public static final String INVENTORY_REFRESH_FAILED  = "Cluster inventory live refresh failed";
         public static final String RECONCILE_COMPLETED       = "Cluster inventory reconciliation completed";
         public static final String RECONCILE_FAILED          = "Cluster inventory reconciliation failed";
-
-        // Benchmark
-        public static final String BENCHMARK_STARTED = "Reflection benchmark started";
-        public static final String BENCHMARK_DONE    = "Reflection benchmark completed";
-        public static final String BENCHMARK_FAILED  = "Reflection benchmark failed";
     }
 
     /**
