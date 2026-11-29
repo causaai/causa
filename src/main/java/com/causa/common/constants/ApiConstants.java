@@ -115,6 +115,33 @@ public final class ApiConstants {
         }
 
         /**
+         * Cluster inventory API.
+         * GET  /api/v1/cluster/inventory            — aggregated inventory (?namespace, ?workloadType, ?refresh)
+         * GET  /api/v1/cluster/namespaces           — namespaces
+         * GET  /api/v1/cluster/workloads            — workloads (?namespace, ?workloadType)
+         * GET  /api/v1/cluster/datasources          — telemetry datasources
+         * POST /api/v1/cluster/benchmark/reflect    — reflection latency benchmark
+         */
+        public static final class Cluster {
+            private Cluster() {}
+
+            public static final String BASE = Version.API_V1 + "/cluster";
+
+            // Sub-resource segments (relative to BASE)
+            public static final String INVENTORY_SEGMENT   = "/inventory";
+            public static final String NAMESPACES_SEGMENT  = "/namespaces";
+            public static final String WORKLOADS_SEGMENT   = "/workloads";
+            public static final String DATASOURCES_SEGMENT = "/datasources";
+            public static final String BENCHMARK_REFLECT_SEGMENT = "/benchmark/reflect";
+
+            // Query parameters
+            public static final String QUERY_NAMESPACE     = "namespace";
+            public static final String QUERY_WORKLOAD_TYPE = "workloadType";
+            public static final String QUERY_REFRESH       = "refresh";
+            public static final String QUERY_RESOURCE_TYPE = "resourceType";
+        }
+
+        /**
          * Configuration management API.
          *
          * <p>Generic key-value configs:
