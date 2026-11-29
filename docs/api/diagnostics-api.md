@@ -77,10 +77,11 @@ curl 'http://localhost:8080/api/v1/diagnostics?page=2&page_size=10&namespace=ope
 - `status` is the diagnostic pipeline status.
 - `issue` and `issue_summary` can be `null` when generation failed or has not produced RCA content yet.
 - `cluster_name` is populated from runtime configuration and currently returns `default` locally.
-- `ticket_link` is the Jira browse URL once a ticket exists for the diagnostic's alert, otherwise `null`.
-- `ticket_tracker` lists the active ticket-tracker integrations (today only `"JIRA"`), and is empty when none is
-  configured. Use the pair to pick a button: `[]` shows nothing, `["JIRA"]` with a `null` link shows
-  **Create Jira ticket**, and `["JIRA"]` with a link shows **View Jira ticket**.
+- `ticket_link` is the Jira browse URL once a ticket exists for the diagnostic's alert. It is omitted until then.
+- `ticket_tracker` lists the active ticket-tracker integrations (today only `"JIRA"`). It is omitted when none is
+  configured. Use the pair to pick a button: no `ticket_tracker` shows nothing, `["JIRA"]` without a
+  `ticket_link` shows **Create Jira ticket**, and `["JIRA"]` with a link shows **View Jira ticket**.
+- Only these two fields are omitted when empty. Other fields, such as `issue`, are still returned as `null`.
 
 ---
 
@@ -201,14 +202,14 @@ curl http://localhost:8080/api/v1/diagnostics/diag_6YuCDWBMfwzWoMhY
     "llm_notes": "Analysis began with the available signals: POD_STATUS showing Unknown phase with 0 restarts, a rich but namespace-broad POD_EVENTS stream, failed log retrieval for both current and previous container, Kruize cost and performance recommendations with 24-hour memory data, and entirely empty JFR analysis sections. The first notable finding was the image tag 'quay.io/causa-ai-hub/quarkus-gc-pause:promotion-pressure-nd' — the workload name 'auth-cache' combined with this tag makes it highly likely this is a demonstration or test application deliberately simulating GC promotion pressure, not a production workload with an organic bug. The pod event stream required careful filtering since it contains events from many different workloads in the openshift-tuning namespace (heap-oom, cryostat, kruize, cnpg, etc.); I isolated only events referencing auth-cache-1 pods. The key pattern that emerged was rapid ReplicaSet cycling: six different ReplicaSets for auth-cache-1 were created and destroyed between 12:31 and 12:55 UTC, with individual pod lifetimes ranging from under 15 seconds to about 4 minutes — this is not consistent with normal OOMKilled behavior (which typically shows exit code 137 and an OOMKilled reason) but is consistent with either liveness/readiness probe failures during GC pauses or an automated rolling-update experiment. The absence of any OOMKilled or exit code 137 events was the primary reason I chose POSSIBLE_GC_PAUSE over POSSIBLE_OOM_KILLED or OOM_KILLED, despite the memory usage reaching ~736 MiB max according to Kruize. The Kruize data was the only quantitative memory signal available and was used to anchor the resource limit recommendation at 883 MiB. I considered POSSIBLE_OOM_KILLED as an alternative but the lack of exit code 137 events, combined with the explicit GC-pause-themed image name, made POSSIBLE_GC_PAUSE the more defensible classification. The Unknown pod phase adds another layer of ambiguity — it could mean node-level communication failure rather than application-level crash. All solution confidence scores are below 0.7 because the three most diagnostic signal types (application logs, JFR data, and Prometheus metrics) are all unavailable, leaving the analysis heavily dependent on indirect indicators."
   },
   "validation_result": null,
-  "ticket_link": null,
   "ticket_tracker": ["JIRA"]
 }
 ```
 
 ### Response notes
 
-- `ticket_link` and `ticket_tracker` have the same meaning as on the list endpoint.
+- `ticket_link` and `ticket_tracker` have the same meaning as on the list endpoint, including being omitted when
+  empty (the example above has no `ticket_link` because no ticket exists yet).
 - `evidences` is the free-text list the LLM wrote while generating the RCA.
 - `validation_evidences` is the structured evidence harvested by the validation pipeline. It is
   `null` when no evidence was collected for the diagnostic; otherwise each item carries:
@@ -280,7 +281,8 @@ curl -X POST http://localhost:8080/api/v1/diagnostics/diag_iYRpHr6rt8kkXgBu/tick
 
 ### Response Example
 
-`201 Created` when a ticket was just created, `200 OK` when one already existed:
+`201 Created` when a ticket was just created, `200 OK` when one already existed (including one found in Jira
+whose link had not been saved):
 
 ```json
 {
@@ -298,7 +300,7 @@ All errors use the standard error body (`status`, `error`, `message`, `timestamp
 | `400 Bad Request` | `additional_notes` is longer than 2000 characters or `assignee_id` is longer than 255 |
 | `404 Not Found` | No diagnostic with that id |
 | `422 Unprocessable Entity` | Jira is not configured, its configuration is incomplete or invalid (for example a non-HTTPS URL or a bad project key), or Jira rejected the selected assignee |
-| `502 Bad Gateway` | Jira could not be reached or returned an error. The details are logged on the server, not returned |
+| `502 Bad Gateway` | Jira could not be reached or returned an error, including a failed or malformed search for an existing ticket (nothing is created then). The details are logged on the server, not returned |
 
 ```json
 {
@@ -311,10 +313,14 @@ All errors use the standard error body (`status`, `error`, `message`, `timestamp
 
 ### Behaviour notes
 
-- A stored link is returned even if Jira is no longer configured; Jira is only needed to create a ticket.
-- Every ticket carries the label `causa-diagnosis`. The label is the same on every ticket and is not used to find
-  existing tickets. If Jira creates a ticket but the link is not saved (for example after a request timeout), the
-  next call creates another ticket, so check the Jira project before retrying after a `502`.
+- A stored link is returned even if Jira is no longer configured; Jira is only needed when no link is stored.
+- Every ticket carries two labels: `causa-diagnosis` and the alert id (characters other than letters, digits,
+  `_`, `.` and `-` become `_`).
+- If Jira created a ticket but the link was not saved (for example after a request timeout), the next call finds
+  the oldest ticket with both labels, saves its link and returns it with `200` and `already_existed: true`
+  instead of creating another. Tickets created before the alert-id label existed cannot be found this way, and a
+  ticket created within the last few seconds may not be in Jira's search index yet. See the
+  [Jira integration guide](../integrations/jira.md#one-ticket-per-alert).
 - On Jira Server/Data Center, `additional_notes` is escaped so Jira wiki markup in the text renders literally.
 
 ---

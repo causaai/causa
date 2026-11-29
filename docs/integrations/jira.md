@@ -31,7 +31,7 @@ sequenceDiagram
     participant Jira as Jira REST API
 
     UI->>API: GET /diagnostics (ticket_link, ticket_tracker)
-    Note over UI: ["JIRA"] + null link shows "Create Jira ticket"
+    Note over UI: ["JIRA"] and no ticket_link shows "Create Jira ticket"
     UI->>API: GET /diagnostics/jira/users?query=ann
     API->>Jira: user/assignable/search
     Jira-->>API: users
@@ -41,9 +41,15 @@ sequenceDiagram
     alt link already stored
         API-->>UI: 200, already_existed = true
     else none stored
-        API->>Jira: create issue
-        API->>DB: store ticket_link (only if still NULL)
-        API-->>UI: 201, already_existed = false
+        API->>Jira: search by alert-id label
+        alt ticket found in Jira
+            API->>DB: store ticket_link
+            API-->>UI: 200, already_existed = true
+        else none found
+            API->>Jira: create issue
+            API->>DB: store ticket_link (only if still NULL)
+            API-->>UI: 201, already_existed = false
+        end
     end
 ```
 
@@ -142,7 +148,7 @@ With no body, the ticket description is the root cause and the ticket is unassig
 | Project | `additional_config.projectName` |
 | Issue type | `additional_config.issueType`, default `Task` |
 | Summary | The diagnostic's issue title, or `Causa diagnostic: <id>` when there is no RCA |
-| Label | `causa-diagnosis`, the same on every ticket. It marks tickets created by Causa and does not identify the alert |
+| Labels | `causa-diagnosis` (the same on every ticket, marks it as created by Causa) and the alert id, e.g. `alrt_1`, which is used to find the ticket again. In the alert id, any character other than letters, digits, `_`, `.` and `-` becomes `_` |
 | Assignee | `assignee_id` when given |
 | Description | Root cause, followed by the sections you selected |
 
@@ -170,21 +176,32 @@ An alert maps to one ticket, even if it has several diagnostics.
 - Ticket creation takes a PostgreSQL advisory lock on the alert id inside one transaction, so concurrent
   requests for the same alert are processed one after another and only the first creates a ticket.
 - The link is written with `WHERE ticket_link IS NULL`, so a stored link is never replaced.
-- A stored link is returned even if Jira has since been removed or deactivated. Jira is only needed to create
-  a ticket.
+- A stored link is returned even if Jira has since been removed or deactivated. Jira is only needed when no
+  link is stored.
 
-**Known gap.** Creating the issue in Jira and saving the link in Causa's database cannot be made one atomic
-step. If Jira creates the ticket but Causa does not save the link, the next request has no way to find that
-ticket and creates a second one. This can happen when the request to Jira times out after Jira has already
-created the issue, or when the database write fails. Causa does not search Jira for existing tickets, because
-the `causa-diagnosis` label is the same on every ticket. After a `502` on ticket creation, check the Jira
-project for a new ticket before retrying.
+**Recovering an unsaved ticket.** Creating the issue in Jira and saving the link in Causa's database cannot be
+one atomic step. If Jira creates the ticket but the link is not saved (the request to Jira times out after the
+issue was created, or the database write fails), the next request would otherwise create a second ticket. To
+prevent that, when no link is stored Causa first searches the configured project for the oldest issue that has
+both the `causa-diagnosis` label and the alert-id label.
+
+- **Found:** its URL is saved and returned with `200` and `already_existed: true`. Nothing is created.
+- **Not found:** the ticket is created as usual.
+- **Search fails or the response is malformed:** the request fails with `502` and nothing is created. A retryable
+  error is safer than a possible duplicate.
+
+Known limits:
+
+- Jira's search index is eventually consistent, so a ticket created seconds ago may not be found yet. A retry
+  within that window can still create a duplicate.
+- Tickets created before the alert-id label was added carry only `causa-diagnosis` and cannot be recovered.
+- Each new ticket costs one extra Jira search call.
 
 ---
 
 ## Reading ticket state from the API
 
-Both `GET /api/v1/diagnostics` and `GET /api/v1/diagnostics/{id}` return:
+Both `GET /api/v1/diagnostics` and `GET /api/v1/diagnostics/{id}` can return:
 
 ```json
 {
@@ -193,10 +210,14 @@ Both `GET /api/v1/diagnostics` and `GET /api/v1/diagnostics/{id}` return:
 }
 ```
 
+Both fields are **omitted** when empty: there is no `ticket_link` until a ticket exists, and no
+`ticket_tracker` when no tracker is configured. They are not returned as `null` or `[]`, so a client must treat a
+missing key as empty. All other fields are unchanged.
+
 | `ticket_tracker` | `ticket_link` | Suggested button |
 |---|---|---|
-| `[]` | any | None, no ticket tracker is set up |
-| `["JIRA"]` | `null` | **Create Jira ticket** |
+| missing | any | None, no ticket tracker is set up |
+| `["JIRA"]` | missing | **Create Jira ticket** |
 | `["JIRA"]` | a URL | **View Jira ticket** |
 
 `ticket_tracker` is read from the in-memory config cache, so it adds no database calls.
@@ -226,7 +247,7 @@ The flavour comes from `auth_config.authType`.
 | `422` | Jira not configured | Save an **active** `JIRA` config |
 | `422` | Config incomplete or invalid | `url` is set and HTTPS, `token` and `username` are present, `projectName` is a valid key |
 | `422` | Assignee rejected | The user may be deactivated or not assignable in the project. Pick another from the user search |
-| `502` | Jira unreachable or returned an error | A timeout can still leave a ticket created in Jira, so check the project before retrying. Look in the server log for the Jira status, for example `401` bad credentials or wrong `authType`, `403` permissions, `404` wrong URL or project |
+| `502` | Jira unreachable or returned an error | This also covers a failed or malformed search for an existing ticket, in which case nothing is created. A timeout can still leave a ticket created in Jira; a retry finds it by its alert-id label (see [One ticket per alert](#one-ticket-per-alert) for the search-delay limit). Look in the server log for the Jira status, for example `401` bad credentials or wrong `authType`, `403` permissions, `404` wrong URL or project |
 
 Ticket creation returns a generic `502` message; Jira's response text is only written to the server log. The
 user search `502` returns the message from the Jira client instead, such as a status description (for example
@@ -243,4 +264,5 @@ user search `502` returns the message from the Jira client instead, such as a st
   markup in the text, such as images, links or macros, renders as plain text. Text Causa generates itself is
   not escaped.
 - Cloud descriptions use structured text nodes, which are already literal.
-- The project key is validated before it is used in a Jira search query.
+- The project key is validated, and the alert id is reduced to letters, digits, `_`, `.` and `-`, before either
+  is used in a Jira search query.

@@ -807,13 +807,13 @@ components:
           type: string
         ticket_link: &id004
           type: string
-          description: Jira browse URL once a ticket exists, otherwise null
+          description: Jira browse URL once a ticket exists. Omitted when there is no ticket
         ticket_tracker: &id005
           type: array
           items:
             type: string
-          description: Active ticket-tracker integrations, e.g. ["JIRA"]; empty when
-            none
+          description: Active ticket-tracker integrations, e.g. ["JIRA"]. Omitted when
+            none is configured
     DiagnosticEvidence:
       type: object
       properties:
