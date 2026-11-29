@@ -25,6 +25,13 @@
 --     those upserts fail. Namespace is stored as a plain name column.
 --   * last_seen_at is refreshed on every upsert. Reconciliation purges rows whose
 --     last_seen_at is older than the start of the reconciling sync.
+--     It uses clock_timestamp() (real wall-clock time), NOT CURRENT_TIMESTAMP, which
+--     is frozen at transaction start: a watch-event transaction that began before the
+--     sync marker but committed after it would otherwise record an older last_seen_at
+--     and have a just-observed resource purged. Upserts must therefore also set
+--     last_seen_at = clock_timestamp() in their ON CONFLICT ... DO UPDATE clause, and
+--     the sync marker must be taken from the database clock (SELECT clock_timestamp()),
+--     not the application clock, so both sides compare the same clock.
 --   * k8s_created_at is the resource's creationTimestamp from the cluster;
 --     created_at / updated_at track the cache row itself.
 -- =============================================================================
@@ -41,7 +48,7 @@ CREATE TABLE IF NOT EXISTS cluster_namespaces (
     category      VARCHAR(32)              NOT NULL,   -- Application, Observability, Causa Control Plane, OpenShift System, System
     k8s_created_at TIMESTAMP WITH TIME ZONE,
     labels        JSONB                    NOT NULL DEFAULT '{}'::jsonb,
-    last_seen_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
     created_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -62,6 +69,10 @@ CREATE TABLE IF NOT EXISTS cluster_workloads (
     namespace           VARCHAR(253)             NOT NULL,
     name                VARCHAR(253)             NOT NULL,
     kind                VARCHAR(32)              NOT NULL,   -- DEPLOYMENT, STATEFULSET, DAEMONSET, POD, JOB, CRONJOB, DEPLOYMENTCONFIG ...
+    -- Kubernetes API group of the resource (apps, batch, apps.openshift.io ...).
+    -- Empty string for the core group (Pods); NOT NULL so the unique key below works,
+    -- since NULLs are distinct in unique constraints and would defeat ON CONFLICT.
+    api_group           VARCHAR(253)             NOT NULL DEFAULT '',
     status              VARCHAR(32)              NOT NULL,   -- e.g. Healthy, Degraded, Running, Pending ...
     desired_replicas    INT                      NOT NULL DEFAULT 0,
     ready_replicas      INT                      NOT NULL DEFAULT 0,
@@ -71,12 +82,12 @@ CREATE TABLE IF NOT EXISTS cluster_workloads (
     -- Array of { name, image, ready, restartCount, resourcesRequests, resourcesLimits }
     containers          JSONB                    NOT NULL DEFAULT '[]'::jsonb,
     pod_names           JSONB                    NOT NULL DEFAULT '[]'::jsonb,
-    last_seen_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
     created_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at          TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT pk_cluster_workloads           PRIMARY KEY (id),
-    CONSTRAINT uq_cluster_workloads_identity  UNIQUE (namespace, kind, name)
+    CONSTRAINT uq_cluster_workloads_identity  UNIQUE (namespace, kind, api_group, name)
 );
 
 -- The unique constraint above also serves (namespace) and (namespace, kind) prefix lookups.
@@ -99,7 +110,7 @@ CREATE TABLE IF NOT EXISTS cluster_datasources (
     endpoint         JSONB,
     labels           JSONB                    NOT NULL DEFAULT '{}'::jsonb,
     k8s_created_at   TIMESTAMP WITH TIME ZONE,
-    last_seen_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at     TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT clock_timestamp(),
     created_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at       TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
