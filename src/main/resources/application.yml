@@ -237,6 +237,14 @@ causa:
 # Test Profile Configuration
 # ============================================================
 "%test":
+  quarkus:
+    datasource:
+      db-kind: postgresql
+      devservices:
+        # Same image/init as %dev: V1 needs the pgvector extension
+        image-name: pgvector/pgvector:pg17
+        db-name: iri-db
+        init-script-path: db/dev-init.sql
   causa:
     mcp:
       config-file: ${MCP_CONFIG_FILE:deployment/kubernetes/base/mcp-config/mcp-cluster-default.json}
