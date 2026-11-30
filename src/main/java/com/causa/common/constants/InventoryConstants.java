@@ -37,6 +37,25 @@ public final class InventoryConstants {
     }
 
     /**
+     * Workload status values derived during discovery. A pod's own status is its phase, passed
+     * through unchanged ({@code Pending}, {@code Running}, {@code Succeeded}, {@code Failed}).
+     */
+    public static final class WorkloadStatus {
+        private WorkloadStatus() {}
+
+        public static final String HEALTHY   = "Healthy";
+        public static final String DEGRADED  = "Degraded";
+        public static final String SCALING   = "Scaling";
+        public static final String COMPLETED = "Completed";
+        public static final String RUNNING   = "Running";
+        public static final String ACTIVE    = "Active";
+        public static final String SUSPENDED = "Suspended";
+
+        /** Pod phase assumed when the cluster reports none. */
+        public static final String UNKNOWN   = "Unknown";
+    }
+
+    /**
      * Human-readable values used in DTOs.
      */
     public static final class Display {

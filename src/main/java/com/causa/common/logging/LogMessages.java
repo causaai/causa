@@ -357,6 +357,7 @@ public final class LogMessages {
         public static final String NAMESPACES_DISCOVERED       = "Namespaces discovered from cluster";
         public static final String INVALID_CREATION_TIMESTAMP  = "Ignoring unparseable creationTimestamp on cluster resource";
 
+        public static final String WORKLOADS_DISCOVERED        = "Workloads discovered from cluster";
         public static final String WORKLOAD_DISCOVERY_FAILED   = "Failed to discover workloads from cluster";
         public static final String DATASOURCE_DISCOVERY_FAILED = "Failed to discover datasources from cluster";
         public static final String OPENSHIFT_API_UNAVAILABLE   = "OpenShift API not available, skipping OpenShift-specific discovery";

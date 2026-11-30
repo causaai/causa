@@ -190,7 +190,12 @@ public class NamespaceDiscoveryService {
         return age.toMinutes() + "m";
     }
 
-    private static OffsetDateTime parseCreationTimestamp(String timestamp, String resourceName) {
+    /**
+     * Parses a Kubernetes {@code creationTimestamp}. Shared with the other discovery services.
+     *
+     * @return the parsed time, or {@code null} when it is missing or unparseable
+     */
+    static OffsetDateTime parseCreationTimestamp(String timestamp, String resourceName) {
         if (timestamp == null || timestamp.isBlank()) {
             return null;
         }
