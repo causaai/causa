@@ -25,30 +25,30 @@ response details see the [Diagnostics API](../api/diagnostics-api.md) and
 
 ```mermaid
 sequenceDiagram
-    participant UI as Client / UI
+    participant C as API client
     participant API as Causa API
     participant DB as PostgreSQL
     participant Jira as Jira REST API
 
-    UI->>API: GET /diagnostics (ticket_link, ticket_tracker)
-    Note over UI: ["JIRA"] and no ticket_link shows "Create Jira ticket"
-    UI->>API: GET /diagnostics/jira/users?query=ann
+    C->>API: GET /diagnostics (ticket_link, ticket_tracker)
+    Note over C: ["JIRA"] and no ticket_link means a ticket can be created
+    C->>API: GET /diagnostics/jira/users?query=ann
     API->>Jira: user/assignable/search
     Jira-->>API: users
-    API-->>UI: id, display_name, email
-    UI->>API: POST /diagnostics/{id}/ticket (options)
+    API-->>C: id, display_name, email
+    C->>API: POST /diagnostics/{id}/ticket (options)
     API->>DB: lock alert, look for a stored ticket_link
     alt link already stored
-        API-->>UI: 200, already_existed = true
+        API-->>C: 200, already_existed = true
     else none stored
         API->>Jira: search by alert-id label
         alt ticket found in Jira
             API->>DB: store ticket_link
-            API-->>UI: 200, already_existed = true
+            API-->>C: 200, already_existed = true
         else none found
             API->>Jira: create issue
             API->>DB: store ticket_link (only if still NULL)
-            API-->>UI: 201, already_existed = false
+            API-->>C: 201, already_existed = false
         end
     end
 ```
@@ -114,7 +114,7 @@ curl -X PUT http://localhost:8080/api/v1/configs/integrations/JIRA \
 The integration user needs permission to create issues and to be shown as an assignee in the project.
 
 Once the config is saved and active, `"JIRA"` appears in `ticket_tracker` on the diagnostics endpoints, which
-is how a UI knows to offer a ticket button.
+tells API clients that ticket creation is available.
 
 ---
 
@@ -214,11 +214,11 @@ Both fields are **omitted** when empty: there is no `ticket_link` until a ticket
 `ticket_tracker` when no tracker is configured. They are not returned as `null` or `[]`, so a client must treat a
 missing key as empty. All other fields are unchanged.
 
-| `ticket_tracker` | `ticket_link` | Suggested button |
+| `ticket_tracker` | `ticket_link` | Meaning |
 |---|---|---|
-| missing | any | None, no ticket tracker is set up |
-| `["JIRA"]` | missing | **Create Jira ticket** |
-| `["JIRA"]` | a URL | **View Jira ticket** |
+| missing | any | No ticket tracker is set up |
+| `["JIRA"]` | missing | Jira is configured; no ticket exists yet, so one can be created |
+| `["JIRA"]` | a URL | A ticket already exists at that URL |
 
 `ticket_tracker` is read from the in-memory config cache, so it adds no database calls.
 
