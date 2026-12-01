@@ -1,6 +1,5 @@
 package com.causa.api.dto.response;
 
-import com.causa.core.domain.ClusterDatasource;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -14,9 +13,6 @@ import java.util.Map;
  * <p>{@code source} is {@code cache} for the default database read and {@code live} after
  * {@code ?refresh=true}. {@code cluster} is only populated for live responses, because describing
  * the cluster needs Kubernetes API calls and the cache path makes none.
- *
- * <p>{@code datasources} carries the domain model until its dedicated response DTO is introduced
- * with datasource discovery.
  *
  * @since 0.0.8
  */
@@ -45,7 +41,7 @@ public record ClusterInventoryResponseDto(
     List<WorkloadDto> workloads,
 
     @JsonProperty("datasources")
-    List<ClusterDatasource> datasources
+    List<DatasourceDto> datasources
 ) {
 
     /**

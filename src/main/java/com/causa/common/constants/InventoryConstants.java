@@ -56,6 +56,45 @@ public final class InventoryConstants {
     }
 
     /**
+     * Datasource status values assigned during discovery.
+     */
+    public static final class DatasourceStatus {
+        private DatasourceStatus() {}
+
+        /** A datasource is reported as active when its resource exists in the cluster. */
+        public static final String ACTIVE = "Active";
+    }
+
+    /**
+     * Provider labels assigned to discovered datasources.
+     */
+    public static final class DatasourceProvider {
+        private DatasourceProvider() {}
+
+        public static final String PROMETHEUS_OPERATOR   = "Prometheus Operator (CRD)";
+        public static final String PROMETHEUS_RULES      = "Prometheus Rules (CRD)";
+        public static final String IN_CLUSTER_MONITORING = "In-Cluster Monitoring";
+        public static final String OPENSHIFT_MONITORING  = "OpenShift Cluster Monitoring";
+        public static final String ALERTMANAGER          = "Alertmanager Service";
+        public static final String GRAFANA               = "Grafana Dashboard & Metrics";
+        public static final String CAUSA_MCP_PLATFORM    = "Causa MCP Platform";
+        public static final String KUBERNETES_MCP        = "Kubernetes MCP Server";
+        public static final String PROMETHEUS_MCP        = "Prometheus MCP Server";
+        public static final String JAFRA_ANALYZER        = "Jafra Diagnostic MCP / Controller";
+        public static final String CONFIGMAP             = "Configured DataSource (ConfigMap)";
+    }
+
+    /**
+     * Label that marks a ConfigMap as a Causa datasource.
+     */
+    public static final class DatasourceLabel {
+        private DatasourceLabel() {}
+
+        public static final String KEY   = "causa.io/datasource";
+        public static final String VALUE = "true";
+    }
+
+    /**
      * Human-readable values used in DTOs.
      */
     public static final class Display {
