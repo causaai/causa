@@ -96,7 +96,7 @@ public record NotificationPayload(
                 .append(" | Workload: ").append(workload)
                 .append(" | Pod: ").append(podName)
                 .append(" | Namespace: ").append(namespace)
-                .append(" | Validation: ").append(validationResult)
+                .append(" | Validation Result: ").append(validationResult)
                 .append("\n").append(summary)
                 .append("\nAnalysis: ").append(diagnosticId);
         if (link != null) {

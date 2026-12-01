@@ -246,7 +246,7 @@ class NotificationPayloadTest {
                     .contains("Workload: payments")
                     .contains("Pod: payments-7d9f")
                     .contains("Namespace: shop")
-                    .contains("Validation: SUPPORTED")
+                    .contains("Validation Result: SUPPORTED")
                     .contains("Memory limit too low")
                     .contains("Analysis: diag_abc")
                     .contains("Open in Causa: " + LINK);
