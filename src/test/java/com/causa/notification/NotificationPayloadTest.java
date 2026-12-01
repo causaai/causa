@@ -24,6 +24,14 @@ class NotificationPayloadTest {
     // Deliberately does not contain the diagnostic id, so tests can tell the id and the link apart.
     private static final String LINK = "https://ui.example.test/open/case-42";
 
+    private static String nonRepeating(int length) {
+        StringBuilder sb = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            sb.append((char) ('a' + (i % 26)));
+        }
+        return sb.toString();
+    }
+
     private static Alert alert(String workload, String pod, String namespace) {
         return Alert.builder()
                 .alertId("alert-1")
@@ -80,20 +88,64 @@ class NotificationPayloadTest {
         @DisplayName("cuts a long title at 200 and a long summary at 1000 characters")
         void cutsLongText() {
             NotificationPayload p = NotificationPayload.of(
-                    alert("w", "p", "n"), rca("t".repeat(500), "s".repeat(5000)), saved("SUPPORTED"), LINK);
+                    alert("w", "p", "n"),
+                    rca(nonRepeating(500), nonRepeating(5000)),
+                    saved("SUPPORTED"),
+                    LINK);
 
-            assertThat(p.title()).hasSize(200).endsWith("...");
-            assertThat(p.summary()).hasSize(1000).endsWith("...");
+            assertThat(p.title()).isEqualTo(nonRepeating(197) + "...");
+            assertThat(p.summary()).isEqualTo(nonRepeating(997) + "...");
+        }
+
+        @Test
+        @DisplayName("truncates at Unicode code-point boundary to prevent splitting supplementary characters")
+        void preventsSplitSupplementaryCharacters() {
+            // MAX_TITLE (200) - ELLIPSIS (3) = 197 limit index.
+            // Place 🚀 (surrogate pair) at index 196 (high surrogate) and 197 (low surrogate).
+            String longTitleWithStraddlingEmoji = "a".repeat(196) + "🚀" + "b".repeat(10);
+            
+            // Place 🚀 completely before the 197 index (high surrogate at 195, low surrogate at 196).
+            String longTitleWithSafeEmoji = "a".repeat(195) + "🚀" + "b".repeat(10);
+
+            // MAX_SUMMARY (1000) - ELLIPSIS (3) = 997 limit index.
+            // Place 🚀 at index 996 and 997.
+            String longSummaryWithStraddlingEmoji = "s".repeat(996) + "🚀" + "x".repeat(10);
+            
+            // Place 🚀 completely before the 997 index (995 and 996).
+            String longSummaryWithSafeEmoji = "s".repeat(995) + "🚀" + "x".repeat(10);
+
+            NotificationPayload pStraddling = NotificationPayload.of(
+                    alert("w", "p", "n"),
+                    rca(longTitleWithStraddlingEmoji, longSummaryWithStraddlingEmoji),
+                    saved("SUPPORTED"),
+                    LINK);
+
+            NotificationPayload pSafe = NotificationPayload.of(
+                    alert("w", "p", "n"),
+                    rca(longTitleWithSafeEmoji, longSummaryWithSafeEmoji),
+                    saved("SUPPORTED"),
+                    LINK);
+
+            // Straddling surrogate pair must be truncated back by 1 char to avoid an unpaired surrogate.
+            assertThat(pStraddling.title()).isEqualTo("a".repeat(196) + "...");
+            assertThat(pStraddling.summary()).isEqualTo("s".repeat(996) + "...");
+
+            // Safe surrogate pair is fully included in the truncated output.
+            assertThat(pSafe.title()).isEqualTo("a".repeat(195) + "🚀...");
+            assertThat(pSafe.summary()).isEqualTo("s".repeat(995) + "🚀...");
         }
 
         @Test
         @DisplayName("keeps text at exactly the limit unchanged")
         void keepsTextAtLimit() {
             NotificationPayload p = NotificationPayload.of(
-                    alert("w", "p", "n"), rca("t".repeat(200), "s".repeat(1000)), saved("SUPPORTED"), LINK);
+                    alert("w", "p", "n"),
+                    rca(nonRepeating(200), nonRepeating(1000)),
+                    saved("SUPPORTED"),
+                    LINK);
 
-            assertThat(p.title()).isEqualTo("t".repeat(200));
-            assertThat(p.summary()).isEqualTo("s".repeat(1000));
+            assertThat(p.title()).isEqualTo(nonRepeating(200));
+            assertThat(p.summary()).isEqualTo(nonRepeating(1000));
         }
 
         @Test
@@ -159,11 +211,11 @@ class NotificationPayloadTest {
         @DisplayName("applies the same rules when the record is built directly")
         void cleansDirectConstruction() {
             NotificationPayload p = new NotificationPayload(
-                    "  diag_abc  ", null, "s".repeat(5000), "   ", "  payments  ", "", null, "\t", "  " + LINK + "  ");
+                    "  diag_abc  ", null, nonRepeating(5000), "   ", "  payments  ", "", null, "\t", "  " + LINK + "  ");
 
             assertThat(p.diagnosticId()).isEqualTo("diag_abc");
             assertThat(p.title()).isEqualTo("-");
-            assertThat(p.summary()).hasSize(1000).endsWith("...");
+            assertThat(p.summary()).isEqualTo(nonRepeating(997) + "...");
             assertThat(p.severity()).isEqualTo("-");
             assertThat(p.workload()).isEqualTo("payments");
             assertThat(p.podName()).isEqualTo("-");
@@ -176,9 +228,9 @@ class NotificationPayloadTest {
         @DisplayName("cuts a long title at 200 characters when built directly")
         void cutsDirectTitle() {
             NotificationPayload p = new NotificationPayload(
-                    "diag_abc", "t".repeat(500), "s", "CRITICAL", "w", "p", "n", "SUPPORTED", null);
+                    "diag_abc", nonRepeating(500), "s", "CRITICAL", "w", "p", "n", "SUPPORTED", null);
 
-            assertThat(p.title()).hasSize(200).endsWith("...");
+            assertThat(p.title()).isEqualTo(nonRepeating(197) + "...");
         }
 
         @Test
