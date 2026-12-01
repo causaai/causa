@@ -86,7 +86,10 @@ public record NotificationPayload(
                 link);
     }
 
-    /** Plain text used by Slack, and later by the message field of other tools. The link line is left out when there is no link. */
+    /**
+     * Plain text used by Slack, and later by the message field of other tools. The analysis id is always shown, so the
+     * analysis can be found even without a link. The link line is left out when there is no link.
+     */
     public String toText() {
         StringBuilder sb = new StringBuilder("Causa analysis ready: ").append(title)
                 .append("\nSeverity: ").append(severity)
@@ -94,7 +97,8 @@ public record NotificationPayload(
                 .append(" | Pod: ").append(podName)
                 .append(" | Namespace: ").append(namespace)
                 .append(" | Validation: ").append(validationResult)
-                .append("\n").append(summary);
+                .append("\n").append(summary)
+                .append("\nAnalysis: ").append(diagnosticId);
         if (link != null) {
             sb.append("\nOpen in Causa: ").append(link);
         }

@@ -21,7 +21,8 @@ import static org.mockito.Mockito.when;
 @DisplayName("NotificationPayload")
 class NotificationPayloadTest {
 
-    private static final String LINK = "https://ui.example.test/active-issues/diag_abc";
+    // Deliberately does not contain the diagnostic id, so tests can tell the id and the link apart.
+    private static final String LINK = "https://ui.example.test/open/case-42";
 
     private static Alert alert(String workload, String pod, String namespace) {
         return Alert.builder()
@@ -233,7 +234,7 @@ class NotificationPayloadTest {
     class ToText {
 
         @Test
-        @DisplayName("shows every field and the link")
+        @DisplayName("shows every field, the analysis id and the link")
         void withLink() {
             String text = NotificationPayload.of(
                     alert("payments", "payments-7d9f", "shop"), rca("OOM in payments", "Memory limit too low"),
@@ -247,7 +248,26 @@ class NotificationPayloadTest {
                     .contains("Namespace: shop")
                     .contains("Validation: SUPPORTED")
                     .contains("Memory limit too low")
+                    .contains("Analysis: diag_abc")
                     .contains("Open in Causa: " + LINK);
+        }
+
+        @Test
+        @DisplayName("shows the analysis id even when there is no link")
+        void idWithoutLink() {
+            String text = NotificationPayload.of(
+                    alert("w", "p", "n"), rca("t", "s"), saved("SUPPORTED"), null).toText();
+
+            assertThat(text).contains("Analysis: diag_abc").doesNotContain("Open in Causa");
+        }
+
+        @Test
+        @DisplayName("prints the trimmed id on its own line, after the summary and before the link")
+        void idLineOrder() {
+            String text = new NotificationPayload("  diag_abc  ", "t", "summary-text", "CRITICAL", "w", "p", "n",
+                    "SUPPORTED", LINK).toText();
+
+            assertThat(text).endsWith("summary-text\nAnalysis: diag_abc\nOpen in Causa: " + LINK);
         }
 
         @Test
