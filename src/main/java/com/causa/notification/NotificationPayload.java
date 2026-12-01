@@ -110,6 +110,16 @@ public record NotificationPayload(
             return EMPTY;
         }
         String trimmed = value.strip();
-        return trimmed.length() <= max ? trimmed : trimmed.substring(0, max - ELLIPSIS.length()) + ELLIPSIS;
+        if (trimmed.length() <= max) {
+            return trimmed;
+        }
+        int limit = max - ELLIPSIS.length();
+        // Avoid splitting a supplementary Unicode character (represented as a surrogate pair in UTF-16).
+        // If the character just before the truncation boundary is a high surrogate, decrement the limit
+        // by 1 to exclude it, preventing an unpaired surrogate from corrupting downstream encoding.
+        if (limit > 0 && Character.isHighSurrogate(trimmed.charAt(limit - 1))) {
+            limit--;
+        }
+        return trimmed.substring(0, limit) + ELLIPSIS;
     }
 }
