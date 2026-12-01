@@ -9,9 +9,11 @@ import com.causa.core.domain.RootCauseAnalysis;
  * notifier; each notifier decides how to show the fields.
  *
  * <p>Every field is a non-null string. A missing value is shown as {@code "-"}, except {@code link}, which is
- * {@code null} when the UI address is not known. There is no network access and no CDI here.
+ * {@code null} when the UI address is not known. The rules (trim, cut to length, {@code "-"} for empty) are applied
+ * in the constructor, so they hold however the record is created. A payload without a {@code diagnosticId} cannot be
+ * created. There is no network access and no CDI here.
  *
- * @param diagnosticId     id of the saved analysis
+ * @param diagnosticId     id of the saved analysis; required
  * @param title            RCA issue title, trimmed and cut at {@value #MAX_TITLE} characters
  * @param summary          RCA issue summary, trimmed and cut at {@value #MAX_SUMMARY} characters
  * @param severity         alert severity name, for example {@code CRITICAL}
@@ -40,25 +42,48 @@ public record NotificationPayload(
     private static final String ELLIPSIS = "...";
 
     /**
-     * Builds the payload from a saved diagnostic.
+     * Applies the rules to every field: trim, cut to the field's limit, and {@code "-"} for null or blank.
+     * A null or blank {@code link} becomes {@code null}.
+     *
+     * @throws IllegalArgumentException if {@code diagnosticId} is null or blank. The message contains no payload text,
+     *                                  so it is safe to log.
+     */
+    public NotificationPayload {
+        if (diagnosticId == null || diagnosticId.isBlank()) {
+            throw new IllegalArgumentException("diagnosticId is required");
+        }
+        diagnosticId = diagnosticId.strip();
+        title = clean(title, MAX_TITLE);
+        summary = clean(summary, MAX_SUMMARY);
+        severity = clean(severity, MAX_SHORT);
+        workload = clean(workload, MAX_SHORT);
+        podName = clean(podName, MAX_SHORT);
+        namespace = clean(namespace, MAX_SHORT);
+        validationResult = clean(validationResult, MAX_SHORT);
+        link = link == null || link.isBlank() ? null : link.strip();
+    }
+
+    /**
+     * Builds the payload from a saved diagnostic. The values are passed on as they are and cleaned by the constructor.
      *
      * @param alert the alert that started the analysis
      * @param rca   the root cause analysis result
      * @param saved the saved diagnostic
      * @param link  finished link to the analysis page (see {@link UiLinkBuilder}); blank or {@code null} means no link
+     * @throws IllegalArgumentException if the saved diagnostic has no id
      */
     public static NotificationPayload of(Alert alert, RootCauseAnalysis rca, Diagnostic saved, String link) {
         Alert.WorkloadInfo info = alert.getWorkloadInfo();
         return new NotificationPayload(
                 saved.getDiagnosticId(),
-                clean(rca == null ? null : rca.issueTitle(), MAX_TITLE),
-                clean(rca == null ? null : rca.issueSummary(), MAX_SUMMARY),
-                alert.getSeverity() == null ? EMPTY : alert.getSeverity().name(),
-                clean(alert.getWorkloadName(), MAX_SHORT),
-                clean(info == null ? null : info.podName(), MAX_SHORT),
-                clean(info == null ? null : info.namespace(), MAX_SHORT),
-                clean(saved.getValidationResult(), MAX_SHORT),
-                link == null || link.isBlank() ? null : link.strip());
+                rca == null ? null : rca.issueTitle(),
+                rca == null ? null : rca.issueSummary(),
+                alert.getSeverity() == null ? null : alert.getSeverity().name(),
+                alert.getWorkloadName(),
+                info == null ? null : info.podName(),
+                info == null ? null : info.namespace(),
+                saved.getValidationResult(),
+                link);
     }
 
     /** Plain text used by Slack, and later by the message field of other tools. The link line is left out when there is no link. */
