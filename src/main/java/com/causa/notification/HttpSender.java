@@ -1,0 +1,91 @@
+package com.causa.notification;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Map;
+
+/**
+ * Sends a single JSON POST request over HTTP/HTTPS.
+ *
+ * <p>This is a plain class with no CDI; callers create or inject it. It has no knowledge of any
+ * specific platform and does no address checking.
+ *
+ * <ul>
+ *   <li>Timeout: 10 seconds (connect + read combined).</li>
+ *   <li>Redirects: never followed. A 3xx response is treated as a failure.</li>
+ *   <li>Success: any 2xx status code.</li>
+ *   <li>Failure: any non-2xx status throws {@link NotificationException} with reason
+ *       {@code http_NNN} (e.g. {@code http_404}). A timeout throws with reason
+ *       {@code timeout}.</li>
+ * </ul>
+ *
+ * @since 0.0.6
+ */
+public class HttpSender {
+
+    static final Duration TIMEOUT = Duration.ofSeconds(10);
+
+    private final HttpClient client;
+    private final Duration requestTimeout;
+
+    /** Creates an {@code HttpSender} with the default 10 s timeout and no redirect following. */
+    public HttpSender() {
+        this(HttpClient.newBuilder()
+                .connectTimeout(TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build(), TIMEOUT);
+    }
+
+    /** Package-private constructor for testing — allows injecting a custom {@link HttpClient}. */
+    HttpSender(HttpClient client) {
+        this(client, TIMEOUT);
+    }
+
+    /** Package-private constructor for testing — allows injecting a custom client and request timeout. */
+    HttpSender(HttpClient client, Duration requestTimeout) {
+        this.client = client;
+        this.requestTimeout = requestTimeout;
+    }
+
+    /**
+     * Sends a JSON POST to the given URL.
+     *
+     * @param url     the target URL; not validated here
+     * @param body    the JSON request body
+     * @param headers additional headers to include (may be empty, must not be null)
+     * @throws NotificationException with reason {@code timeout} when the request times out, or
+     *                               {@code http_NNN} when the server responds with a non-2xx status
+     */
+    public void postJson(String url, String body, Map<String, String> headers) {
+        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(requestTimeout)
+                .header("Content-Type", "application/json");
+
+        headers.forEach(requestBuilder::header);
+
+        HttpRequest request = requestBuilder
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+
+        HttpResponse<Void> response;
+        try {
+            response = client.send(request, HttpResponse.BodyHandlers.discarding());
+        } catch (java.net.http.HttpTimeoutException e) {
+            throw new NotificationException("timeout", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new NotificationException("interrupted", e);
+        } catch (Exception e) {
+            throw new NotificationException("send_error", e);
+        }
+
+        int status = response.statusCode();
+        if (status < 200 || status > 299) {
+            throw new NotificationException("http_" + status);
+        }
+    }
+}
