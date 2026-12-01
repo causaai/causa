@@ -14,6 +14,9 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @DisplayName("NotificationPayload")
 class NotificationPayloadTest {
@@ -144,6 +147,84 @@ class NotificationPayloadTest {
                     alert("w", "p", "n"), rca("t", "s"), saved("SUPPORTED"), "  " + LINK + "  ");
 
             assertThat(p.link()).isEqualTo(LINK);
+        }
+    }
+
+    @Nested
+    @DisplayName("constructor")
+    class Constructor {
+
+        @Test
+        @DisplayName("applies the same rules when the record is built directly")
+        void cleansDirectConstruction() {
+            NotificationPayload p = new NotificationPayload(
+                    "  diag_abc  ", null, "s".repeat(5000), "   ", "  payments  ", "", null, "\t", "  " + LINK + "  ");
+
+            assertThat(p.diagnosticId()).isEqualTo("diag_abc");
+            assertThat(p.title()).isEqualTo("-");
+            assertThat(p.summary()).hasSize(1000).endsWith("...");
+            assertThat(p.severity()).isEqualTo("-");
+            assertThat(p.workload()).isEqualTo("payments");
+            assertThat(p.podName()).isEqualTo("-");
+            assertThat(p.namespace()).isEqualTo("-");
+            assertThat(p.validationResult()).isEqualTo("-");
+            assertThat(p.link()).isEqualTo(LINK);
+        }
+
+        @Test
+        @DisplayName("cuts a long title at 200 characters when built directly")
+        void cutsDirectTitle() {
+            NotificationPayload p = new NotificationPayload(
+                    "diag_abc", "t".repeat(500), "s", "CRITICAL", "w", "p", "n", "SUPPORTED", null);
+
+            assertThat(p.title()).hasSize(200).endsWith("...");
+        }
+
+        @Test
+        @DisplayName("leaves the link null when built directly with a null or blank link")
+        void directNoLink() {
+            assertThat(new NotificationPayload("diag_abc", "t", "s", "CRITICAL", "w", "p", "n", "SUPPORTED", null).link()).isNull();
+            assertThat(new NotificationPayload("diag_abc", "t", "s", "CRITICAL", "w", "p", "n", "SUPPORTED", "  ").link()).isNull();
+        }
+
+        @Test
+        @DisplayName("toText() never prints the word null for a payload built directly with null fields")
+        void directNullsNeverPrinted() {
+            String text = new NotificationPayload("diag_abc", null, null, null, null, null, null, null, null).toText();
+
+            assertThat(text).doesNotContain("null");
+        }
+
+        @Test
+        @DisplayName("cannot be built without a diagnostic id")
+        void idRequired() {
+            assertThatThrownBy(() -> new NotificationPayload(null, "t", "s", "CRITICAL", "w", "p", "n", "SUPPORTED", LINK))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("diagnosticId is required");
+            assertThatThrownBy(() -> new NotificationPayload("", "t", "s", "CRITICAL", "w", "p", "n", "SUPPORTED", LINK))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new NotificationPayload("   ", "t", "s", "CRITICAL", "w", "p", "n", "SUPPORTED", LINK))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        @DisplayName("the error for a missing id contains no payload text, so it is safe to log")
+        void idErrorIsLogSafe() {
+            assertThatThrownBy(() -> new NotificationPayload(null, "secret title", "secret summary", "CRITICAL",
+                    "w", "p", "n", "SUPPORTED", "https://secret.example.test/x"))
+                    .hasMessage("diagnosticId is required")
+                    .hasMessageNotContaining("secret");
+        }
+
+        @Test
+        @DisplayName("of() fails with the same error when the saved diagnostic has no id")
+        void ofWithoutId() {
+            Diagnostic noId = mock(Diagnostic.class);
+            when(noId.getDiagnosticId()).thenReturn(null);
+
+            assertThatThrownBy(() -> NotificationPayload.of(alert("w", "p", "n"), rca("t", "s"), noId, LINK))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("diagnosticId is required");
         }
     }
 
