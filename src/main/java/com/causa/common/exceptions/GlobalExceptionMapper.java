@@ -61,6 +61,25 @@ public class GlobalExceptionMapper {
     }
 
     /**
+     * Handles ClusterDiscoveryException — the Kubernetes API could not be listed during a live refresh.
+     *
+     * @param exception the discovery exception
+     * @return HTTP 502 response; the cache was left untouched
+     */
+    @ServerExceptionMapper
+    public Response handleClusterDiscoveryException(ClusterDiscoveryException exception) {
+        log.error(LogMessages.Inventory.INVENTORY_REFRESH_FAILED)
+            .field("errorType", exception.getErrorType())
+            .field("message", exception.getMessage())
+            .exception(exception)
+            .log();
+
+        return Response.status(Response.Status.BAD_GATEWAY)
+            .entity(ErrorResponse.of(502, "Cluster Discovery Error", exception.getMessage()))
+            .build();
+    }
+
+    /**
      * Handles ConfigException — validation and constraint violations from the settings domain.
      *
      * @param exception the config exception

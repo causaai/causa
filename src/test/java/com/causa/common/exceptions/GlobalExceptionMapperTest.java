@@ -40,6 +40,15 @@ class GlobalExceptionMapperTest {
         }
     }
 
+    @Nested @DisplayName("handleClusterDiscoveryException Tests")
+    class ClusterDiscoveryTests {
+        @Test void returns502() {
+            Response r = mapper.handleClusterDiscoveryException(new ClusterDiscoveryException("api down", "ApiError"));
+            assertThat(r.getStatus()).isEqualTo(502);
+            assertThat(((ErrorResponse) r.getEntity()).message()).contains("api down");
+        }
+    }
+
     @Nested @DisplayName("handleNotFoundException Tests")
     class NotFoundTests {
         @Test void returns404() {
