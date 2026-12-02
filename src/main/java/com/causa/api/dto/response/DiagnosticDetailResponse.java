@@ -6,6 +6,7 @@ import com.causa.core.domain.Alert;
 import com.causa.core.domain.Diagnostic;
 import com.causa.core.domain.RootCauseAnalysis;
 import com.causa.core.domain.validation.EvidenceItem;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -57,7 +58,15 @@ public record DiagnosticDetailResponse(
     DiagnosisInfo diagnosis,
 
     @JsonProperty("validation_result")
-    String validationResult
+    String validationResult,
+
+    @JsonProperty("ticket_link")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    String ticketLink,
+
+    @JsonProperty("ticket_tracker")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    List<String> ticketTracker
 
 ) {
 
@@ -134,7 +143,8 @@ public record DiagnosticDetailResponse(
     // Factory
     // -------------------------------------------------------------------------
 
-    public static DiagnosticDetailResponse from(Diagnostic diagnostic, Alert alert, String clusterName) {
+    public static DiagnosticDetailResponse from(Diagnostic diagnostic, Alert alert,
+                                                 String clusterName, List<String> ticketTracker) {
         String cluster = (clusterName != null && !clusterName.isBlank()) ? clusterName : "default";
 
         // workload_info — all fields from Alert.WorkloadInfo; workload_name = denormalised column
@@ -213,7 +223,9 @@ public record DiagnosticDetailResponse(
             alert != null ? alert.getAlertTimestamp()                                     : null,
             workloadInfo,
             diagnosisInfo,
-            diagnostic.getValidationResult()
+            diagnostic.getValidationResult(),
+            diagnostic.getTicketLink(),
+            ticketTracker
         );
     }
 

@@ -5,11 +5,15 @@ import com.causa.common.constants.AlertConstants.AlertStatus;
 import com.causa.common.constants.DiagnosticConstants.DiagnosticStatus;
 import com.causa.core.domain.Alert;
 import com.causa.core.domain.Diagnostic;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,6 +48,60 @@ class DiagnosticListItemResponseTest {
     @Nested
     @DisplayName("from() Factory Tests")
     class FromFactoryTests {
+        @Test
+        @DisplayName("Should expose ticket_link and ticket_tracker")
+        void shouldMapTicketLinkAndTicketTracker() {
+            Diagnostic d = Diagnostic.builder().diagnosticId("diag-1").alertId("alert-1")
+                    .status(DiagnosticStatus.COMPLETED).generatedAt(Instant.parse("2025-06-01T12:00:00Z"))
+                    .ticketLink("https://jira.example.com/browse/OPS-1").build();
+
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, buildAlert("alert-1"), "cluster", List.of("JIRA"));
+
+            assertEquals("https://jira.example.com/browse/OPS-1", response.ticketLink());
+            assertEquals(List.of("JIRA"), response.ticketTracker());
+        }
+
+        @Test
+        @DisplayName("Should leave ticket_link null and ticket_tracker empty when neither is set")
+        void shouldDefaultTicketLinkNullAndTicketTrackerEmpty() {
+            Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
+
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, buildAlert("alert-1"), "cluster", List.of());
+
+            assertNull(response.ticketLink());
+            assertEquals(List.of(), response.ticketTracker());
+        }
+
+        @Test
+        @DisplayName("Should omit ticket_link and ticket_tracker from JSON when they are null or empty")
+        void shouldOmitEmptyTicketFieldsFromJson() throws Exception {
+            ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+            Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
+
+            JsonNode json = mapper.readTree(mapper.writeValueAsString(
+                    DiagnosticListItemResponse.from(d, buildAlert("alert-1"), "cluster", List.of())));
+
+            assertFalse(json.has("ticket_link"));
+            assertFalse(json.has("ticket_tracker"));
+            // other null fields are unaffected
+            assertTrue(json.has("issue"));
+            assertTrue(json.get("issue").isNull());
+        }
+
+        @Test
+        @DisplayName("Should include ticket_link and ticket_tracker in JSON when populated")
+        void shouldIncludePopulatedTicketFieldsInJson() throws Exception {
+            ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+            Diagnostic d = Diagnostic.builder().diagnosticId("diag-1").alertId("alert-1")
+                    .status(DiagnosticStatus.COMPLETED).generatedAt(Instant.parse("2025-06-01T12:00:00Z"))
+                    .ticketLink("https://jira.example.com/browse/OPS-1").build();
+
+            JsonNode json = mapper.readTree(mapper.writeValueAsString(
+                    DiagnosticListItemResponse.from(d, buildAlert("alert-1"), "cluster", List.of("JIRA"))));
+
+            assertEquals("https://jira.example.com/browse/OPS-1", json.path("ticket_link").asText());
+            assertEquals("JIRA", json.path("ticket_tracker").get(0).asText());
+        }
 
         @Test
         @DisplayName("Should map diagnostic id and status")
@@ -51,7 +109,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod", List.of());
 
             assertEquals("diag-1", response.id());
             assertEquals("COMPLETED", response.status());
@@ -63,7 +121,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod", List.of());
 
             assertEquals("container-1", response.workloadName());
         }
@@ -74,7 +132,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod", List.of());
 
             assertEquals("default", response.namespace());
         }
@@ -85,7 +143,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster-prod", List.of());
 
             assertEquals("critical", response.severity());
         }
@@ -96,7 +154,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.PENDING);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "my-cluster");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "my-cluster", List.of());
 
             assertEquals("my-cluster", response.clusterName());
         }
@@ -107,7 +165,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.PENDING);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, null);
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, null, List.of());
 
             assertEquals("default", response.clusterName());
         }
@@ -118,7 +176,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.PENDING);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "  ");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "  ", List.of());
 
             assertEquals("default", response.clusterName());
         }
@@ -128,7 +186,7 @@ class DiagnosticListItemResponseTest {
         void shouldHandleNullAlertGracefully() {
             Diagnostic d = buildDiagnostic("diag-1", "alert-orphan", DiagnosticStatus.FAILED);
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, null, "cluster");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, null, "cluster", List.of());
 
             assertEquals("diag-1", response.id());
             assertNull(response.workloadName());
@@ -142,7 +200,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.IN_PROGRESS);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster", List.of());
 
             assertNull(response.issue());
         }
@@ -153,7 +211,7 @@ class DiagnosticListItemResponseTest {
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.COMPLETED);
             Alert a = buildAlert("alert-1");
 
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, a, "cluster", List.of());
 
             assertEquals(Instant.parse("2025-06-01T12:00:00Z"), response.date());
         }
@@ -163,7 +221,7 @@ class DiagnosticListItemResponseTest {
         void shouldHandleNullDiagnosticStatus() {
             // status is required by builder — test status string serialization
             Diagnostic d = buildDiagnostic("diag-1", "alert-1", DiagnosticStatus.IN_PROGRESS);
-            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, null, "cluster");
+            DiagnosticListItemResponse response = DiagnosticListItemResponse.from(d, null, "cluster", List.of());
 
             assertEquals("IN_PROGRESS", response.status());
         }
