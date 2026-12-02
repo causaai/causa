@@ -55,10 +55,11 @@ public class DatasourceDiscoveryService {
 
     private static final CausaLogger log = CausaLogger.getLogger(DatasourceDiscoveryService.class);
 
-    private static final String PROMETHEUS_OPERATOR_API_GROUP = "monitoring.coreos.com";
-    private static final String PROMETHEUS_OPERATOR_API_VERSION = PROMETHEUS_OPERATOR_API_GROUP + "/v1";
-    private static final String PROMETHEUS_KIND = "Prometheus";
-    private static final String PROMETHEUS_RULE_KIND = "PrometheusRule";
+    // Package-private: the watcher opens watches on the same custom resources.
+    static final String PROMETHEUS_OPERATOR_API_GROUP = "monitoring.coreos.com";
+    static final String PROMETHEUS_OPERATOR_API_VERSION = PROMETHEUS_OPERATOR_API_GROUP + "/v1";
+    static final String PROMETHEUS_KIND = "Prometheus";
+    static final String PROMETHEUS_RULE_KIND = "PrometheusRule";
 
     /**
      * The Prometheus Operator creates this headless Service in the namespace of every Prometheus

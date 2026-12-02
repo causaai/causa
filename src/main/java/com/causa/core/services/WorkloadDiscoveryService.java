@@ -296,7 +296,13 @@ public class WorkloadDiscoveryService {
         return result;
     }
 
-    private List<Pod> listPods(String namespace) {
+    /**
+     * Lists pods for correlation. Used by full discovery and by the watcher, which needs a
+     * namespace's pods to map a single Deployment or StatefulSet event.
+     *
+     * @param namespace {@code null} means all namespaces
+     */
+    public List<Pod> listPods(String namespace) {
         return list(kubernetesClient.pods(), namespace);
     }
 
