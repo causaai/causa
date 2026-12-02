@@ -270,7 +270,7 @@ class DiagnosticDetailResponseTest {
                     .rca(rcaWithScore(0.95))
                     .build();
 
-            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster");
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
 
             assertEquals(0.62, response.diagnosis().rcaConfidenceScore());
         }
@@ -286,7 +286,7 @@ class DiagnosticDetailResponseTest {
                     .rca(rcaWithScore(0.95))
                     .build();
 
-            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster");
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
 
             assertEquals(0.95, response.diagnosis().rcaConfidenceScore());
         }
@@ -304,7 +304,7 @@ class DiagnosticDetailResponseTest {
                     .rca(rca)
                     .build();
 
-            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster");
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
 
             assertNull(response.diagnosis().rcaConfidenceScore());
         }
@@ -321,7 +321,7 @@ class DiagnosticDetailResponseTest {
                     .rca(rcaWithScore(0.95))
                     .build();
 
-            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster");
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
 
             assertEquals("summary", response.diagnosis().confidenceSummaryText());
         }
@@ -452,7 +452,7 @@ class DiagnosticDetailResponseTest {
                     .build();
 
             List<DiagnosticDetailResponse.Evidence> evidences =
-                DiagnosticDetailResponse.from(d, null, "cluster").diagnosis().validationEvidences();
+                DiagnosticDetailResponse.from(d, null, "cluster", List.of()).diagnosis().validationEvidences();
 
             assertNotNull(evidences);
             // ev-2 (ranked), ev-1 (ranked), ev-3-unranked (unranked re-attached) -> ev-dup omitted
