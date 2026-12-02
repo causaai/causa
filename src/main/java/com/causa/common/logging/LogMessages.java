@@ -381,6 +381,11 @@ public final class LogMessages {
 
         // Inventory reads / refresh / reconciliation
         public static final String INVENTORY_REQUEST         = "GET /api/v1/cluster/inventory request received";
+        public static final String NAMESPACES_REQUEST        = "GET /api/v1/cluster/namespaces request received";
+        public static final String WORKLOADS_REQUEST         = "GET /api/v1/cluster/workloads request received";
+        public static final String DATASOURCES_REQUEST       = "GET /api/v1/cluster/datasources request received";
+        public static final String INVALID_WORKLOAD_TYPE     = "Invalid workloadType query parameter";
+        public static final String CLUSTER_METADATA_UNAVAILABLE = "Cluster metadata could not be fully determined";
         public static final String INVENTORY_SERVED_FROM_DB  = "Cluster inventory served from database cache";
         public static final String INVENTORY_REFRESH_STARTED = "Cluster inventory live refresh started";
         public static final String INVENTORY_REFRESH_DONE    = "Cluster inventory live refresh completed";

@@ -1,5 +1,7 @@
 package com.causa.common.constants;
 
+import java.time.Duration;
+
 /**
  * Inventory Constants
  *
@@ -92,6 +94,29 @@ public final class InventoryConstants {
 
         public static final String KEY   = "causa.io/datasource";
         public static final String VALUE = "true";
+    }
+
+    /**
+     * Reconnect backoff of the cluster watcher.
+     */
+    public static final class WatcherBackoff {
+        private WatcherBackoff() {}
+
+        public static final Duration INITIAL = Duration.ofSeconds(1);
+        public static final Duration MAX     = Duration.ofSeconds(60);
+    }
+
+    /**
+     * Where an inventory response was read from.
+     */
+    public static final class Source {
+        private Source() {}
+
+        /** Read from the PostgreSQL cache; no Kubernetes calls were made. */
+        public static final String CACHE = "cache";
+
+        /** Discovered from the cluster and reconciled into the cache. */
+        public static final String LIVE  = "live";
     }
 
     /**
