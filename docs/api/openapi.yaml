@@ -143,6 +143,79 @@ paths:
       summary: Get Diagnostic
       tags:
       - Diagnostics Controller
+  /api/v1/cluster/inventory:
+    get:
+      parameters:
+      - name: namespace
+        in: query
+        schema:
+          type: string
+      - name: workloadType
+        in: query
+        schema:
+          type: string
+      - name: refresh
+        in: query
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+        "400":
+          description: Bad Request
+        "502":
+          description: Bad Gateway
+      summary: Get Inventory
+      tags:
+      - Cluster Inventory Controller
+  /api/v1/cluster/namespaces:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+      summary: Get Namespaces
+      tags:
+      - Cluster Inventory Controller
+  /api/v1/cluster/workloads:
+    get:
+      parameters:
+      - name: namespace
+        in: query
+        schema:
+          type: string
+      - name: workloadType
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+        "400":
+          description: Bad Request
+      summary: Get Workloads
+      tags:
+      - Cluster Inventory Controller
+  /api/v1/cluster/datasources:
+    get:
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+      summary: Get Datasources
+      tags:
+      - Cluster Inventory Controller
   /api/v1/healthz:
     get:
       responses:

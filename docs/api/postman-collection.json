@@ -381,6 +381,164 @@
           }
         }
       ]
+    },
+    {
+      "name": "Cluster Inventory",
+      "item": [
+        {
+          "name": "Get Inventory (cached)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cluster/inventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cluster",
+                "inventory"
+              ],
+              "query": [
+                {
+                  "key": "namespace",
+                  "value": "shop",
+                  "disabled": true
+                },
+                {
+                  "key": "workloadType",
+                  "value": "DEPLOYMENT",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Reads the PostgreSQL cache only; no Kubernetes calls. Optional namespace / workloadType narrow the workload list."
+          }
+        },
+        {
+          "name": "Get Inventory (live refresh)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cluster/inventory?refresh=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cluster",
+                "inventory"
+              ],
+              "query": [
+                {
+                  "key": "refresh",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "Discovers from the cluster, reconciles the cache and returns the live state. Returns 502 if discovery fails; the cache is left untouched."
+          }
+        },
+        {
+          "name": "Get Inventory (invalid workloadType -> 400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cluster/inventory?workloadType=ReplicaSet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cluster",
+                "inventory"
+              ],
+              "query": [
+                {
+                  "key": "workloadType",
+                  "value": "ReplicaSet"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Namespaces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cluster/namespaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cluster",
+                "namespaces"
+              ]
+            }
+          }
+        },
+        {
+          "name": "List Workloads",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cluster/workloads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cluster",
+                "workloads"
+              ],
+              "query": [
+                {
+                  "key": "namespace",
+                  "value": "shop",
+                  "disabled": true
+                },
+                {
+                  "key": "workloadType",
+                  "value": "DEPLOYMENT",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "workloadType: DEPLOYMENT, STATEFULSET, DAEMONSET, POD, JOB, CRONJOB, DEPLOYMENTCONFIG (case-insensitive; Kubernetes kind also accepted)."
+          }
+        },
+        {
+          "name": "List Datasources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/cluster/datasources",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cluster",
+                "datasources"
+              ]
+            }
+          }
+        }
+      ]
     }
   ]
 }

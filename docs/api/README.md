@@ -10,6 +10,7 @@ This folder contains the current API documentation for the Causa backend.
 | Alerts and webhook API | Alert ingestion and alert retrieval endpoints | [`alerts-api.md`](docs/api/alerts-api.md) |
 | Diagnostics API | Diagnostic listing and diagnostic detail endpoints | [`diagnostics-api.md`](docs/api/diagnostics-api.md) |
 | Configuration API | Runtime config listing, lookup, and update endpoints | [`configs-api.md`](docs/api/configs-api.md) |
+| Cluster inventory API | Cached namespaces, workloads and datasources, with optional live refresh | [`cluster-inventory-api.md`](docs/api/cluster-inventory-api.md) |
 | Custom health endpoint | Aggregated application health endpoint | [`health-endpoint.md`](docs/api/health-endpoint.md) |
 | Quarkus health checks | Liveness, readiness, and overall platform checks | [`health-checks.md`](docs/api/health-checks.md) |
 | OpenAPI spec | OpenAPI YAML for the current API surface | [`openapi.yaml`](docs/api/openapi.yaml) |
@@ -28,6 +29,10 @@ This folder contains the current API documentation for the Causa backend.
 | `GET` | `/api/v1/configs` | List runtime configs, optionally by category | [`configs-api.md`](docs/api/configs-api.md) |
 | `GET` | `/api/v1/configs/{key}` | Fetch one runtime config by key | [`configs-api.md`](docs/api/configs-api.md) |
 | `POST` | `/api/v1/configs` | Upsert runtime configs | [`configs-api.md`](docs/api/configs-api.md) |
+| `GET` | `/api/v1/cluster/inventory` | Aggregated cluster inventory; `?refresh=true` for a live refresh | [`cluster-inventory-api.md`](docs/api/cluster-inventory-api.md) |
+| `GET` | `/api/v1/cluster/namespaces` | List cluster namespaces | [`cluster-inventory-api.md`](docs/api/cluster-inventory-api.md) |
+| `GET` | `/api/v1/cluster/workloads` | List workloads, optionally by `namespace` and `workloadType` | [`cluster-inventory-api.md`](docs/api/cluster-inventory-api.md) |
+| `GET` | `/api/v1/cluster/datasources` | List telemetry datasources | [`cluster-inventory-api.md`](docs/api/cluster-inventory-api.md) |
 | `GET` | `/api/v1/healthz` | Aggregated application health endpoint | [`health-endpoint.md`](docs/api/health-endpoint.md) |
 | `GET` | `/q/health` | Quarkus overall health | [`health-checks.md`](docs/api/health-checks.md) |
 | `GET` | `/q/health/live` | Quarkus liveness check | [`health-checks.md`](docs/api/health-checks.md) |
