@@ -4,6 +4,7 @@ import com.causa.common.utils.EncryptionUtils;
 import com.causa.core.domain.ExternalConfig;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
 
 import java.util.Map;
@@ -19,6 +20,7 @@ import java.util.Map;
  *
  * @since 0.0.6
  */
+@ApplicationScoped
 public class SlackNotifier implements Notifier {
 
     static final String PLATFORM = "SLACK";

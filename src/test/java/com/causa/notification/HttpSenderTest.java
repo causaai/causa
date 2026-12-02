@@ -185,6 +185,23 @@ class HttpSenderTest {
     }
 
     // -------------------------------------------------------------------------
+    // Invalid URL — wrapped in NotificationException
+    // -------------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("invalid URL")
+    class InvalidUrl {
+
+        @Test
+        @DisplayName("malformed URL throws NotificationException with reason invalid_url")
+        void malformedUrl() {
+            assertThatThrownBy(() -> sender.postJson("http://bad url with spaces", "{}", Map.of()))
+                    .isInstanceOf(NotificationException.class)
+                    .satisfies(e -> assertThat(((NotificationException) e).reason()).isEqualTo("invalid_url"));
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Headers are forwarded
     // -------------------------------------------------------------------------
 

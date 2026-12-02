@@ -60,20 +60,24 @@ public class HttpSender {
      *                               {@code http_NNN} when the server responds with a non-2xx status
      */
     public void postJson(String url, String body, Map<String, String> headers) {
-        HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .timeout(requestTimeout)
-                .header("Content-Type", "application/json");
-
-        headers.forEach(requestBuilder::header);
-
-        HttpRequest request = requestBuilder
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
-
         HttpResponse<Void> response;
         try {
+            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(requestTimeout)
+                    .header("Content-Type", "application/json");
+
+            if (headers != null) {
+                headers.forEach(requestBuilder::header);
+            }
+
+            HttpRequest request = requestBuilder
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+
             response = client.send(request, HttpResponse.BodyHandlers.discarding());
+        } catch (IllegalArgumentException e) {
+            throw new NotificationException("invalid_url", e);
         } catch (java.net.http.HttpTimeoutException e) {
             throw new NotificationException("timeout", e);
         } catch (InterruptedException e) {
