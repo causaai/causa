@@ -77,7 +77,8 @@ public class HttpSender {
 
             response = client.send(request, HttpResponse.BodyHandlers.discarding());
         } catch (IllegalArgumentException e) {
-            throw new NotificationException("invalid_url", e);
+            // Do not retain the cause — URI.create() embeds the raw URL in its exception message.
+            throw new NotificationException("invalid_url");
         } catch (java.net.http.HttpTimeoutException e) {
             throw new NotificationException("timeout", e);
         } catch (InterruptedException e) {
