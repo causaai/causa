@@ -7,6 +7,9 @@ import com.causa.core.domain.Alert;
 import com.causa.core.domain.Diagnostic;
 import com.causa.core.domain.PageRequest;
 import com.causa.core.domain.PageResult;
+import com.causa.core.domain.RootCauseAnalysis;
+import com.causa.core.domain.validation.ValidatedRCA;
+import com.causa.core.domain.validation.ValidationResult;
 import com.causa.core.ports.AlertRepository;
 import com.causa.core.ports.DiagnosticRepository;
 import com.causa.core.services.RcaPromptBuilder;
@@ -73,6 +76,9 @@ class DiagnosticServiceImplTest {
     @Mock
     private jakarta.enterprise.inject.Instance<com.causa.core.services.evidence.EvidenceHarvester> evidenceHarvesters;
 
+    @Mock
+    private com.causa.notification.NotificationService notificationService;
+
     private DiagnosticServiceImpl diagnosticService;
 
     @BeforeEach
@@ -88,7 +94,8 @@ class DiagnosticServiceImplTest {
                 objectMapper,
                 validator,
                 rcaValidatorInstance,
-                evidenceHarvesters
+                evidenceHarvesters,
+                notificationService
         );
     }
 
@@ -265,6 +272,78 @@ class DiagnosticServiceImplTest {
             Optional<Diagnostic> result = diagnosticService.getDiagnosticById("missing");
 
             assertTrue(result.isEmpty());
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // notifyIfReady
+    // -------------------------------------------------------------------------
+
+    @Nested
+    @DisplayName("notifyIfReady Tests")
+    class NotifyIfReadyTests {
+
+        private final Alert alert = buildAlert("alert-1");
+        private final RootCauseAnalysis rca = mock(RootCauseAnalysis.class);
+
+        private Diagnostic saved(DiagnosticStatus status, String validationResult) {
+            return Diagnostic.builder()
+                    .diagnosticId("diag-1")
+                    .alertId("alert-1")
+                    .status(status)
+                    .generatedAt(Instant.now())
+                    .validationResult(validationResult)
+                    .build();
+        }
+
+        private ValidatedRCA validated(boolean withResults) {
+            ValidatedRCA v = mock(ValidatedRCA.class);
+            lenient().when(v.validationResults())
+                    .thenReturn(withResults ? List.of(mock(ValidationResult.class)) : List.of());
+            return v;
+        }
+
+        @Test
+        @DisplayName("A. COMPLETED with validation result and results: notifies")
+        void notifiesWhenComplete() {
+            Diagnostic d = saved(DiagnosticStatus.COMPLETED, "SUPPORTED");
+
+            diagnosticService.notifyIfReady(alert, rca, d, validated(true));
+
+            verify(notificationService).notifyCompleted(alert, rca, d);
+        }
+
+        @Test
+        @DisplayName("B. First write failed (PENDING): does not notify")
+        void doesNotNotifyWhenFirstWriteFailed() {
+            diagnosticService.notifyIfReady(alert, rca, saved(DiagnosticStatus.PENDING, "SUPPORTED"), validated(true));
+
+            verifyNoInteractions(notificationService);
+        }
+
+        @Test
+        @DisplayName("C. Second write failed (FAILED, no validation result): does not notify")
+        void doesNotNotifyWhenSecondWriteFailed() {
+            diagnosticService.notifyIfReady(alert, rca, saved(DiagnosticStatus.FAILED, null), validated(true));
+
+            verifyNoInteractions(notificationService);
+        }
+
+        @Test
+        @DisplayName("D. No validation results (fallback): does not notify")
+        void doesNotNotifyWhenValidationResultsEmpty() {
+            diagnosticService.notifyIfReady(alert, rca, saved(DiagnosticStatus.COMPLETED, "UNSUPPORTED"), validated(false));
+
+            verifyNoInteractions(notificationService);
+        }
+
+        @Test
+        @DisplayName("Service throws: exception is swallowed")
+        void swallowsServiceException() {
+            Diagnostic d = saved(DiagnosticStatus.COMPLETED, "SUPPORTED");
+            doThrow(new RuntimeException("boom")).when(notificationService).notifyCompleted(alert, rca, d);
+
+            assertDoesNotThrow(() -> diagnosticService.notifyIfReady(alert, rca, d, validated(true)));
         }
     }
 }
