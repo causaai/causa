@@ -94,7 +94,8 @@ public class HttpSender {
             Thread.currentThread().interrupt();
             throw new NotificationException("interrupted", e);
         } catch (Exception e) {
-            throw new NotificationException("send_error", e);
+            // Do not retain the cause — it may contain the webhook host in its message.
+            throw new NotificationException("send_error");
         }
 
         int status = response.statusCode();
