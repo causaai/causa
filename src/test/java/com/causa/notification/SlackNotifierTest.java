@@ -212,17 +212,30 @@ class SlackNotifierTest {
         }
 
         @Test
-        @DisplayName("the webhook URL never appears in a NotificationException message or reason")
+        @DisplayName("the webhook URL never appears anywhere in the exception cause chain")
         void addressNotLeaked() {
-            doThrow(new NotificationException("http_403"))
+            // The sender throws an exception with a nested cause. Neither SlackNotifier's own
+            // reason/message nor any level it adds to the chain may contain the webhook URL.
+            // The cause chain here is entirely produced by the mock sender — SlackNotifier must
+            // propagate it as-is without wrapping or injecting the URL.
+            RuntimeException nestedCause = new RuntimeException("send failed");
+            doThrow(new NotificationException("http_403", nestedCause))
                     .when(httpSender).postJson(anyString(), anyString(), any());
 
             assertThatThrownBy(() -> notifier.send(slackConfig(), payload()))
                     .isInstanceOf(NotificationException.class)
                     .satisfies(e -> {
-                        NotificationException ex = (NotificationException) e;
-                        assertThat(ex.reason()).doesNotContain("hooks.slack");
-                        assertThat(ex.getMessage()).doesNotContain("hooks.slack");
+                        // Walk the full cause chain and assert the URL is absent everywhere.
+                        Throwable t = e;
+                        while (t != null) {
+                            if (t.getMessage() != null) {
+                                assertThat(t.getMessage())
+                                        .as("cause chain must not contain the webhook URL")
+                                        .doesNotContain(WEBHOOK_URL);
+                            }
+                            t = t.getCause();
+                        }
+                        assertThat(((NotificationException) e).reason()).doesNotContain("hooks.slack");
                     });
         }
     }
