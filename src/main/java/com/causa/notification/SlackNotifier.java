@@ -67,7 +67,8 @@ public class SlackNotifier implements Notifier {
         try {
             return EncryptionUtils.decrypt(encrypted);
         } catch (Exception e) {
-            throw new NotificationException("decrypt_error", e);
+            // Do not retain the cause — it may contain the encrypted token value.
+            throw new NotificationException("decrypt_error");
         }
     }
 
