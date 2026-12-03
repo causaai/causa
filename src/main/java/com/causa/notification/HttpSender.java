@@ -60,25 +60,34 @@ public class HttpSender {
      *                               {@code http_NNN} when the server responds with a non-2xx status
      */
     public void postJson(String url, String body, Map<String, String> headers) {
-        HttpResponse<Void> response;
+        // Parse the URI first so a bad URL is reported as invalid_url, not confused with a
+        // header error. URI.create() embeds the raw URL in its message — do not retain the cause.
+        URI uri;
         try {
-            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
-                    .uri(URI.create(url))
+            uri = URI.create(url);
+        } catch (IllegalArgumentException e) {
+            throw new NotificationException("invalid_url");
+        }
+
+        HttpRequest.Builder requestBuilder;
+        try {
+            requestBuilder = HttpRequest.newBuilder()
+                    .uri(uri)
                     .timeout(requestTimeout)
                     .header("Content-Type", "application/json");
-
             if (headers != null) {
                 headers.forEach(requestBuilder::header);
             }
+        } catch (IllegalArgumentException e) {
+            throw new NotificationException("invalid_header", e);
+        }
 
+        HttpResponse<Void> response;
+        try {
             HttpRequest request = requestBuilder
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
-
             response = client.send(request, HttpResponse.BodyHandlers.discarding());
-        } catch (IllegalArgumentException e) {
-            // Do not retain the cause — URI.create() embeds the raw URL in its exception message.
-            throw new NotificationException("invalid_url");
         } catch (java.net.http.HttpTimeoutException e) {
             throw new NotificationException("timeout", e);
         } catch (InterruptedException e) {
