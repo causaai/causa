@@ -298,7 +298,7 @@ class DiagnosticServiceImplTest {
 
         private ValidatedRCA validated(boolean withResults) {
             ValidatedRCA v = mock(ValidatedRCA.class);
-            when(v.validationResults())
+            lenient().when(v.validationResults())
                     .thenReturn(withResults ? List.of(mock(ValidationResult.class)) : List.of());
             return v;
         }
