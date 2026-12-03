@@ -111,8 +111,8 @@ class SlackNotifierTest {
     class Body {
 
         @Test
-        @DisplayName("the body is a JSON object with a single 'text' key holding the payload text")
-        void bodyIsTextJson() {
+        @DisplayName("the body is a JSON object with exactly one key 'text' holding the payload text")
+        void bodyIsTextJson() throws Exception {
             ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
             ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
 
@@ -120,18 +120,18 @@ class SlackNotifierTest {
 
             verify(httpSender).postJson(urlCaptor.capture(), bodyCaptor.capture(), any());
 
-            String body = bodyCaptor.getValue();
-            String url = urlCaptor.getValue();
+            assertThat(urlCaptor.getValue()).isEqualTo(WEBHOOK_URL);
 
-            // The URL must be the decrypted webhook address.
-            assertThat(url).isEqualTo(WEBHOOK_URL);
+            // Parse the body and assert it has exactly one key: "text".
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(bodyCaptor.getValue());
 
-            // The body must be a JSON object with exactly the key "text".
-            assertThat(body).startsWith("{");
-            assertThat(body).contains("\"text\"");
+            assertThat(node.isObject()).isTrue();
+            assertThat(node.size()).isEqualTo(1);
+            assertThat(node.has("text")).isTrue();
             // The text value must contain the payload content.
-            assertThat(body).contains("OOM in payments");
-            assertThat(body).contains("CRITICAL");
+            assertThat(node.get("text").asText()).contains("OOM in payments");
+            assertThat(node.get("text").asText()).contains("CRITICAL");
         }
 
         @Test
@@ -144,10 +144,11 @@ class SlackNotifierTest {
 
             verify(httpSender).postJson(anyString(), bodyCaptor.capture(), any());
 
-            // Parse body and extract "text" value.
             com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
             com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(bodyCaptor.getValue());
 
+            // Exactly one key and its value equals payload.toText().
+            assertThat(node.size()).isEqualTo(1);
             assertThat(node.get("text").asText()).isEqualTo(p.toText());
         }
 
