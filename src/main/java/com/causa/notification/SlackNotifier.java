@@ -1,6 +1,5 @@
 package com.causa.notification;
 
-import com.causa.common.utils.EncryptionUtils;
 import com.causa.core.domain.ExternalConfig;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,9 +11,10 @@ import java.util.Map;
 /**
  * Sends a notification to a Slack incoming webhook.
  *
- * <p>The saved {@link ExternalConfig} for Slack stores the encrypted webhook URL in
- * {@code authConfig.token()}. This notifier decrypts it and POSTs
- * {@code {"text": "<payload text>"}} to that address.
+ * <p>The saved {@link ExternalConfig} for Slack stores the webhook URL in
+ * {@code ExternalConfig.url}. This notifier reads it directly and POSTs
+ * {@code {"text": "<payload text>"}} to that address. No decryption is needed
+ * and the bot token ({@code authConfig.token}) is not used.
  *
  * <p>No host rule is applied; the address is used as it is.
  *
@@ -45,31 +45,26 @@ public class SlackNotifier implements Notifier {
     }
 
     /**
-     * Decrypts the webhook URL from {@code config.authConfig().token()} and POSTs
+     * Reads the webhook URL from {@code config.getUrl()} and POSTs
      * {@code {"text": "<payload.toText()>"}} to it.
      *
-     * @throws NotificationException if decryption fails or the HTTP send fails; the reason code
-     *                               is log-safe and never contains the webhook address
+     * @throws NotificationException if the webhook URL is missing or the HTTP send fails; the
+     *                               reason code is log-safe and never contains the webhook address
      */
     @Override
     public void send(ExternalConfig config, NotificationPayload payload) {
-        String webhookUrl = decryptWebhookUrl(config);
+        String webhookUrl = resolveWebhookUrl(config);
         String body = buildBody(payload);
         LOG.infof("Sending Slack notification for analysis %s", payload.diagnosticId());
         sender.postJson(webhookUrl, body, Map.of());
     }
 
-    private static String decryptWebhookUrl(ExternalConfig config) {
-        String encrypted = config.getAuthConfig() == null ? null : config.getAuthConfig().token();
-        if (encrypted == null || encrypted.isBlank()) {
+    private static String resolveWebhookUrl(ExternalConfig config) {
+        String url = config.getUrl();
+        if (url == null || url.isBlank()) {
             throw new NotificationException("missing_webhook_url");
         }
-        try {
-            return EncryptionUtils.decrypt(encrypted);
-        } catch (Exception e) {
-            // Do not retain the cause — it may contain the encrypted token value.
-            throw new NotificationException("decrypt_error");
-        }
+        return url;
     }
 
     private static String buildBody(NotificationPayload payload) {
