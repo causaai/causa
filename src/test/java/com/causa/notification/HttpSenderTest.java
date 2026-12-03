@@ -12,6 +12,7 @@ import java.net.InetSocketAddress;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,13 +27,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class HttpSenderTest {
 
     private HttpServer server;
+    private ExecutorService executor;
     private HttpSender sender;
     private String baseUrl;
 
     @BeforeEach
     void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-        server.setExecutor(Executors.newSingleThreadExecutor());
+        executor = Executors.newSingleThreadExecutor();
+        server.setExecutor(executor);
         server.start();
         int port = server.getAddress().getPort();
         baseUrl = "http://localhost:" + port;
@@ -42,6 +45,7 @@ class HttpSenderTest {
     @AfterEach
     void stopServer() {
         server.stop(0);
+        executor.shutdownNow();
     }
 
     // -------------------------------------------------------------------------
