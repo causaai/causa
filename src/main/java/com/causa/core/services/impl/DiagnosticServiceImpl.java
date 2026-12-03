@@ -35,6 +35,7 @@ import com.causa.core.services.evidence.RcaFinding;
 import com.causa.core.services.validation.RcaValidator;
 import com.causa.infrastructure.persistence.mappers.AlertEntityMapper;
 import com.causa.mcp.McpRegistry;
+import com.causa.notification.NotificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -78,6 +79,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
     private final ExecutorService pipelineExecutor;
     private final Optional<RcaValidator> rcaValidator;
     private final Instance<EvidenceHarvester> evidenceHarvesters;
+    private final NotificationService notificationService;
 
     @Inject
     public DiagnosticServiceImpl(DiagnosticRepository diagnosticRepository,
@@ -89,7 +91,8 @@ public class DiagnosticServiceImpl implements DiagnosticService {
                                   ObjectMapper objectMapper,
                                   Validator validator,
                                   Instance<RcaValidator> rcaValidatorInstance,
-                                  Instance<EvidenceHarvester> evidenceHarvesters) {
+                                  Instance<EvidenceHarvester> evidenceHarvesters,
+                                  NotificationService notificationService) {
         this.diagnosticRepository = diagnosticRepository;
         this.alertRepository      = alertRepository;
         this.mcpRegistry          = mcpRegistry;
@@ -102,6 +105,7 @@ public class DiagnosticServiceImpl implements DiagnosticService {
         this.rcaValidator         = rcaValidatorInstance.isResolvable() ?
             Optional.of(rcaValidatorInstance.get()) : Optional.empty();
         this.evidenceHarvesters   = evidenceHarvesters;
+        this.notificationService  = notificationService;
     }
 
     @Override
@@ -229,7 +233,10 @@ public class DiagnosticServiceImpl implements DiagnosticService {
                 .log();
 
             // Step 6: Persist completed diagnostic with RCA + validation results
-            updateDiagnosticWithValidation(pending, rca, validatedRCA);
+            Diagnostic saved = updateDiagnosticWithValidation(pending, rca, validatedRCA);
+
+            // Step 6b: Notify external tools — only when the saved result is complete. Never throws.
+            notifyIfReady(alert, rca, saved, validatedRCA);
 
             // Step 6: Mark alert PROCESSED — pipeline finished successfully
             alertRepository.updateProcessingStatus(alert.getAlertId(), AlertEntityMapper.STATUS_PROCESSED);
@@ -418,6 +425,45 @@ public class DiagnosticServiceImpl implements DiagnosticService {
         }
 
         return rca;
+    }
+
+    /**
+     * Calls {@link NotificationService#notifyCompleted} only when the saved diagnostic is complete.
+     *
+     * <p>Skips (one INFO line with the reason) when the save did not fully succeed
+     * ({@code save_incomplete}) or when there are no validation results ({@code validation_empty}).
+     * Any exception from the service is logged at WARN and swallowed so the pipeline always
+     * continues to mark the alert processed.
+     */
+    void notifyIfReady(Alert alert, RootCauseAnalysis rca, Diagnostic saved, ValidatedRCA validatedRCA) {
+        String diagnosticId = saved != null ? saved.getDiagnosticId() : null;
+        try {
+            if (saved == null
+                || saved.getStatus() != DiagnosticStatus.COMPLETED
+                || saved.getValidationResult() == null) {
+                log.info("Notification skipped")
+                    .field("reason", "save_incomplete")
+                    .field("diagnosticId", diagnosticId)
+                    .log();
+                return;
+            }
+            if (validatedRCA == null
+                || validatedRCA.validationResults() == null
+                || validatedRCA.validationResults().isEmpty()) {
+                log.info("Notification skipped")
+                    .field("reason", "validation_empty")
+                    .field("diagnosticId", diagnosticId)
+                    .log();
+                return;
+            }
+            notificationService.notifyCompleted(alert, rca, saved);
+        } catch (Exception e) {
+            log.warn("Notification hook failed")
+                .field("diagnosticId", diagnosticId)
+                .field("alertId", alert.getAlertId())
+                .field("reason", e.getClass().getSimpleName())
+                .log();
+        }
     }
 
     /**
