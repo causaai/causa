@@ -9,7 +9,7 @@ import com.causa.core.domain.ExternalConfig;
  * this interface; {@code NotificationService} picks the right one by matching
  * {@link #platform()} against the saved config's platform string.
  *
- * @since 0.0.6
+ * @since 0.0.8
  */
 public interface Notifier {
 
