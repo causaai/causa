@@ -22,7 +22,7 @@ import java.util.Map;
  *       {@code timeout}.</li>
  * </ul>
  *
- * @since 0.0.6
+ * @since 0.0.8
  */
 public class HttpSender {
 

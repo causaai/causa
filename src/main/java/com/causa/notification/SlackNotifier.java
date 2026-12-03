@@ -18,7 +18,7 @@ import java.util.Map;
  *
  * <p>No host rule is applied; the address is used as it is.
  *
- * @since 0.0.6
+ * @since 0.0.8
  */
 @ApplicationScoped
 public class SlackNotifier implements Notifier {

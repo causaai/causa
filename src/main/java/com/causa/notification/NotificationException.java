@@ -7,7 +7,7 @@ package com.causa.notification;
  * The exception message, the reason code and the cause never contain the platform address, API key
  * or token, so the exception is safe to log at WARN level.
  *
- * @since 0.0.6
+ * @since 0.0.8
  */
 public class NotificationException extends RuntimeException {
 
