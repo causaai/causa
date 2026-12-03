@@ -4,7 +4,6 @@ import com.causa.common.constants.AlertConstants.AlertSeverity;
 import com.causa.common.constants.AlertConstants.AlertStatus;
 import com.causa.common.constants.ConfigConstants.PlatformCategory;
 import com.causa.common.constants.DiagnosticConstants.DiagnosticStatus;
-import com.causa.common.utils.EncryptionUtils;
 import com.causa.core.domain.Alert;
 import com.causa.core.domain.AuthConfig;
 import com.causa.core.domain.Diagnostic;
@@ -27,7 +26,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
@@ -50,19 +48,19 @@ class SlackNotifierTest {
     // -------------------------------------------------------------------------
 
     private static final String WEBHOOK_URL = "https://hooks.slack.example.test/T000/B000/xyz";
+    /** Minimal no-op AuthConfig — required by the builder but not used by SlackNotifier. */
+    private static final AuthConfig NO_AUTH = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
 
     private ExternalConfig slackConfig() {
-        // Encrypt the webhook URL as the notifier expects it encrypted in the token field.
-        String encryptedToken = EncryptionUtils.encrypt(WEBHOOK_URL);
-        AuthConfig auth = new AuthConfig("WEBHOOK", null, null, encryptedToken, null, null, null, null);
+        // Webhook URL lives in config.url — no encryption, no bot token involved.
         return ExternalConfig.builder()
                 .id("ext_slack_1")
                 .category(PlatformCategory.INTEGRATION)
                 .platform("SLACK")
                 .name("test-slack")
-                .url(null)
+                .url(WEBHOOK_URL)
                 .isActive(true)
-                .authConfig(auth)
+                .authConfig(NO_AUTH)
                 .build();
     }
 
@@ -195,16 +193,16 @@ class SlackNotifierTest {
         }
 
         @Test
-        @DisplayName("missing webhook token throws NotificationException with reason missing_webhook_url")
-        void missingToken() {
-            AuthConfig noToken = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
+        @DisplayName("missing webhook URL throws NotificationException with reason missing_webhook_url")
+        void missingUrl() {
             ExternalConfig config = ExternalConfig.builder()
                     .id("ext_slack_bad")
                     .category(PlatformCategory.INTEGRATION)
                     .platform("SLACK")
                     .name("bad-slack")
+                    .url(null)
                     .isActive(true)
-                    .authConfig(noToken)
+                    .authConfig(NO_AUTH)
                     .build();
 
             assertThatThrownBy(() -> notifier.send(config, payload()))
