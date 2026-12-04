@@ -6,6 +6,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
+import org.jboss.logging.Logger;
 
 /**
  * Sends a single JSON POST request over HTTP/HTTPS.
@@ -25,6 +26,8 @@ import java.util.Map;
  * @since 0.0.8
  */
 public class HttpSender {
+
+    private static final Logger LOG = Logger.getLogger(HttpSender.class);
 
     static final Duration TIMEOUT = Duration.ofSeconds(10);
 
@@ -94,12 +97,16 @@ public class HttpSender {
             Thread.currentThread().interrupt();
             throw new NotificationException("interrupted", e);
         } catch (Exception e) {
-            // Do not retain the cause — it may contain the webhook host in its message.
+            // Log for diagnosis — cause type and message are safe (network errors, no URL).
+            // Do not retain the cause in the exception — it may contain the webhook host.
+            LOG.warnf("Notification send failed [reason=send_error]: %s: %s",
+                    e.getClass().getSimpleName(), e.getMessage());
             throw new NotificationException("send_error");
         }
 
         int status = response.statusCode();
         if (status < 200 || status > 299) {
+            LOG.warnf("Notification send failed [reason=http_%d]", status);
             throw new NotificationException("http_" + status);
         }
     }
