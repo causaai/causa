@@ -16,8 +16,8 @@ import java.util.Map;
  *
  * <p>The saved {@link ExternalConfig} for Slack stores the webhook URL in
  * {@code ExternalConfig.url}. This notifier reads it directly and POSTs a Slack Block Kit message
- * to that address: a header with the severity and title, a grid with namespace, workload, pod and
- * validation result, the summary, a link that opens the analysis, and the analysis id. The top-level
+ * to that address: a header with the severity and title, the namespace, application and pod one after
+ * another, the summary, a link that opens the analysis, and the analysis id. The top-level
  * {@code text} is a plain fallback shown in push notifications and on clients that cannot show blocks.
  * No decryption is needed and the bot token ({@code authConfig.token}) is not used.
  *
@@ -100,14 +100,13 @@ public class SlackNotifier implements Notifier {
                 "type", "header",
                 "text", plainText(cut(severityEmoji(p.severity()) + " " + p.severity() + ": " + p.title(), MAX_HEADER))));
 
-        // Grid: two columns on desktop, stacked on mobile.
+        // Where: one line each, one after another.
         blocks.add(Map.of(
                 "type", "section",
-                "fields", List.of(
-                        field("Namespace", p.namespace()),
-                        field("Workload", p.workload()),
-                        field("Pod", p.podName()),
-                        Map.of("type", "mrkdwn", "text", "*Validation*\n" + escape(p.validationResult())))));
+                "text", Map.of("type", "mrkdwn", "text",
+                        line("Namespace", p.namespace()) + "\n"
+                                + line("Application", p.workload()) + "\n"
+                                + line("Pod", p.podName()))));
 
         // Summary: plain_text, so no escaping is needed.
         blocks.add(Map.of("type", "section", "text", plainText(p.summary())));
@@ -129,8 +128,8 @@ public class SlackNotifier implements Notifier {
         return blocks;
     }
 
-    private static Map<String, Object> field(String label, String value) {
-        return Map.of("type", "mrkdwn", "text", "*" + label + "*\n`" + escape(value) + "`");
+    private static String line(String label, String value) {
+        return "*" + label + ":* `" + escape(value) + "`";
     }
 
     private static Map<String, Object> plainText(String text) {
