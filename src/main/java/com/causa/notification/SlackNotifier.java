@@ -17,7 +17,7 @@ import java.util.Map;
  * <p>The saved {@link ExternalConfig} for Slack stores the webhook URL in
  * {@code ExternalConfig.url}. This notifier reads it directly and POSTs a Slack Block Kit message
  * to that address: a header with the severity and title, a grid with namespace, workload, pod and
- * validation result, the summary, a button that opens the analysis, and the analysis id. The top-level
+ * validation result, the summary, a link that opens the analysis, and the analysis id. The top-level
  * {@code text} is a plain fallback shown in push notifications and on clients that cannot show blocks.
  * No decryption is needed and the bot token ({@code authConfig.token}) is not used.
  *
@@ -112,15 +112,13 @@ public class SlackNotifier implements Notifier {
         // Summary: plain_text, so no escaping is needed.
         blocks.add(Map.of("type", "section", "text", plainText(p.summary())));
 
-        // Button: left out when there is no link.
+        // Link: a plain mrkdwn link, not a button. A button, even one that only opens a URL, makes Slack show a
+        // warning icon unless the Slack app behind the webhook has Interactivity enabled, which we cannot control.
+        // Left out when there is no link.
         if (p.link() != null) {
             blocks.add(Map.of(
-                    "type", "actions",
-                    "elements", List.of(Map.of(
-                            "type", "button",
-                            "style", "primary",
-                            "text", plainText("Open analysis in Causa"),
-                            "url", p.link()))));
+                    "type", "section",
+                    "text", Map.of("type", "mrkdwn", "text", "<" + linkTarget(p.link()) + "|Open analysis in Causa>")));
         }
 
         // The analysis id is always shown, so the analysis can be found even without a link.
@@ -157,6 +155,11 @@ public class SlackNotifier implements Notifier {
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")
                 .replace("`", "'");
+    }
+
+    /** Makes a URL safe inside Slack's {@code <url|label>} syntax. */
+    private static String linkTarget(String url) {
+        return escape(url).replace("|", "%7C");
     }
 
     private static String cut(String value, int max) {
