@@ -146,7 +146,7 @@ class SlackNotifierTest {
         }
 
         @Test
-        @DisplayName("blocks are header, fields, summary, button and analysis id, in that order")
+        @DisplayName("blocks are header, fields, summary, link and analysis id, in that order")
         void blockOrder() throws Exception {
             JsonNode blocks = sentBody(payload()).get("blocks");
 
@@ -156,7 +156,7 @@ class SlackNotifierTest {
             assertThat(blocks.get(1).has("fields")).isTrue();
             assertThat(blocks.get(2).get("type").asText()).isEqualTo("section");
             assertThat(blocks.get(2).has("text")).isTrue();
-            assertThat(blocks.get(3).get("type").asText()).isEqualTo("actions");
+            assertThat(blocks.get(3).get("type").asText()).isEqualTo("section");
             assertThat(blocks.get(4).get("type").asText()).isEqualTo("context");
         }
 
@@ -192,17 +192,36 @@ class SlackNotifierTest {
         }
 
         @Test
-        @DisplayName("the button opens the analysis link")
-        void button() throws Exception {
-            JsonNode button = sentBody(payload()).get("blocks").get(3).get("elements").get(0);
+        @DisplayName("the analysis link is a plain text link, not a button")
+        void link() throws Exception {
+            JsonNode block = sentBody(payload()).get("blocks").get(3);
 
-            assertThat(button.get("type").asText()).isEqualTo("button");
-            assertThat(button.get("url").asText()).isEqualTo("https://ui.example.test/active-issues/diag_abc");
-            assertThat(button.get("text").get("text").asText()).isEqualTo("Open analysis in Causa");
+            assertThat(block.get("type").asText()).isEqualTo("section");
+            assertThat(block.get("text").get("type").asText()).isEqualTo("mrkdwn");
+            assertThat(block.get("text").get("text").asText())
+                    .isEqualTo("<https://ui.example.test/active-issues/diag_abc|Open analysis in Causa>");
+            assertThat(block.has("accessory")).isFalse();
         }
 
         @Test
-        @DisplayName("without a link the button is left out and the analysis id is still shown")
+        @DisplayName("no block of type actions or button is sent, so Slack shows no interactivity warning")
+        void noInteractiveElements() throws Exception {
+            String body = sentBody(payload()).toString();
+
+            assertThat(body).doesNotContain("\"actions\"").doesNotContain("\"button\"");
+        }
+
+        @Test
+        @DisplayName("characters that would break Slack link syntax are escaped in the address")
+        void linkEscaped() throws Exception {
+            JsonNode node = sentBody(payloadWith("Title", "Summary", "pod-1", "https://ui.example.test/a?x=1&y=2|z>"));
+
+            assertThat(node.get("blocks").get(3).get("text").get("text").asText())
+                    .isEqualTo("<https://ui.example.test/a?x=1&amp;y=2%7Cz&gt;|Open analysis in Causa>");
+        }
+
+        @Test
+        @DisplayName("without a link the link line is left out and the analysis id is still shown")
         void noLink() throws Exception {
             JsonNode blocks = sentBody(payloadWith("Title", "Summary", "pod-1", null)).get("blocks");
 
