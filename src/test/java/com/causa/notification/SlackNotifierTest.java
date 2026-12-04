@@ -146,14 +146,14 @@ class SlackNotifierTest {
         }
 
         @Test
-        @DisplayName("blocks are header, fields, summary, link and analysis id, in that order")
+        @DisplayName("blocks are header, where, summary, link and analysis id, in that order")
         void blockOrder() throws Exception {
             JsonNode blocks = sentBody(payload()).get("blocks");
 
             assertThat(blocks.size()).isEqualTo(5);
             assertThat(blocks.get(0).get("type").asText()).isEqualTo("header");
             assertThat(blocks.get(1).get("type").asText()).isEqualTo("section");
-            assertThat(blocks.get(1).has("fields")).isTrue();
+            assertThat(blocks.get(1).has("text")).isTrue();
             assertThat(blocks.get(2).get("type").asText()).isEqualTo("section");
             assertThat(blocks.get(2).has("text")).isTrue();
             assertThat(blocks.get(3).get("type").asText()).isEqualTo("section");
@@ -171,15 +171,16 @@ class SlackNotifierTest {
         }
 
         @Test
-        @DisplayName("the grid holds namespace, workload, pod and validation, in that order")
-        void grid() throws Exception {
-            JsonNode fields = sentBody(payload()).get("blocks").get(1).get("fields");
+        @DisplayName("namespace, application and pod are shown one after another, and validation is not shown")
+        void whereLines() throws Exception {
+            JsonNode node = sentBody(payload());
+            JsonNode where = node.get("blocks").get(1);
 
-            assertThat(fields.size()).isEqualTo(4);
-            assertThat(fields.get(0).get("text").asText()).isEqualTo("*Namespace*\n`shop`");
-            assertThat(fields.get(1).get("text").asText()).isEqualTo("*Workload*\n`payments`");
-            assertThat(fields.get(2).get("text").asText()).isEqualTo("*Pod*\n`payments-7d9f`");
-            assertThat(fields.get(3).get("text").asText()).isEqualTo("*Validation*\nSUPPORTED");
+            assertThat(where.get("type").asText()).isEqualTo("section");
+            assertThat(where.has("fields")).isFalse();
+            assertThat(where.get("text").get("text").asText())
+                    .isEqualTo("*Namespace:* `shop`\n*Application:* `payments`\n*Pod:* `payments-7d9f`");
+            assertThat(node.toString()).doesNotContain("Validation").doesNotContain("SUPPORTED");
         }
 
         @Test
@@ -242,9 +243,9 @@ class SlackNotifierTest {
         @DisplayName("Slack control characters in grid values are escaped so nobody can be pinged")
         void controlCharactersEscaped() throws Exception {
             JsonNode node = sentBody(payloadWith("Title", "Summary", "<!channel> & <!here>", null));
-            JsonNode pod = node.get("blocks").get(1).get("fields").get(2);
+            JsonNode pod = node.get("blocks").get(1).get("text");
 
-            assertThat(pod.get("text").asText()).isEqualTo("*Pod*\n`&lt;!channel&gt; &amp; &lt;!here&gt;`");
+            assertThat(pod.get("text").asText()).endsWith("*Pod:* `&lt;!channel&gt; &amp; &lt;!here&gt;`");
             assertThat(pod.get("text").asText()).doesNotContain("<");
         }
 
@@ -253,8 +254,8 @@ class SlackNotifierTest {
         void backtickReplaced() throws Exception {
             JsonNode node = sentBody(payloadWith("Title", "Summary", "pod`x", null));
 
-            assertThat(node.get("blocks").get(1).get("fields").get(2).get("text").asText())
-                    .isEqualTo("*Pod*\n`pod'x`");
+            assertThat(node.get("blocks").get(1).get("text").get("text").asText())
+                    .endsWith("*Pod:* `pod'x`");
         }
 
         @Test
