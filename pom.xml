@@ -105,6 +105,12 @@
             <artifactId>quarkus-scheduler</artifactId>
         </dependency>
 
+        <!-- ManagedExecutor for notification sending (context propagation) -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-smallrye-context-propagation</artifactId>
+        </dependency>
+
         <!-- Jackson YAML support for YAML-based rule definitions -->
         <dependency>
             <groupId>com.fasterxml.jackson.dataformat</groupId>
