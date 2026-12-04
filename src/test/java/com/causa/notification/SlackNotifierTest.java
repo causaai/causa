@@ -9,6 +9,8 @@ import com.causa.core.domain.AuthConfig;
 import com.causa.core.domain.Diagnostic;
 import com.causa.core.domain.ExternalConfig;
 import com.causa.core.domain.RootCauseAnalysis;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -110,46 +112,165 @@ class SlackNotifierTest {
     @DisplayName("body sent to HttpSender")
     class Body {
 
-        @Test
-        @DisplayName("the body is a JSON object with exactly one key 'text' holding the payload text")
-        void bodyIsTextJson() throws Exception {
+        private JsonNode sentBody(NotificationPayload p) throws Exception {
             ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
+            notifier.send(slackConfig(), p);
+            verify(httpSender).postJson(anyString(), bodyCaptor.capture(), any());
+            return new ObjectMapper().readTree(bodyCaptor.getValue());
+        }
+
+        private NotificationPayload payloadWith(String title, String summary, String pod, String link) {
+            return new NotificationPayload("diag_abc", title, summary, "CRITICAL", "payments", pod, "shop",
+                    "SUPPORTED", link);
+        }
+
+        @Test
+        @DisplayName("the body is posted to the saved webhook address")
+        void postedToWebhook() {
             ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
 
             notifier.send(slackConfig(), payload());
 
-            verify(httpSender).postJson(urlCaptor.capture(), bodyCaptor.capture(), any());
-
+            verify(httpSender).postJson(urlCaptor.capture(), anyString(), any());
             assertThat(urlCaptor.getValue()).isEqualTo(WEBHOOK_URL);
-
-            // Parse the body and assert it has exactly one key: "text".
-            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(bodyCaptor.getValue());
-
-            assertThat(node.isObject()).isTrue();
-            assertThat(node.size()).isEqualTo(1);
-            assertThat(node.has("text")).isTrue();
-            // The text value must contain the payload content.
-            assertThat(node.get("text").asText()).contains("OOM in payments");
-            assertThat(node.get("text").asText()).contains("CRITICAL");
         }
 
         @Test
-        @DisplayName("the text value equals payload.toText()")
-        void textEqualsPayloadToText() throws Exception {
-            NotificationPayload p = payload();
-            ArgumentCaptor<String> bodyCaptor = ArgumentCaptor.forClass(String.class);
+        @DisplayName("the body has a plain text fallback and blocks")
+        void hasFallbackTextAndBlocks() throws Exception {
+            JsonNode node = sentBody(payload());
 
-            notifier.send(slackConfig(), p);
+            assertThat(node.size()).isEqualTo(2);
+            assertThat(node.get("text").asText()).isEqualTo("CRITICAL: OOM in payments (payments, shop)");
+            assertThat(node.get("blocks").isArray()).isTrue();
+        }
 
-            verify(httpSender).postJson(anyString(), bodyCaptor.capture(), any());
+        @Test
+        @DisplayName("blocks are header, fields, summary, button and analysis id, in that order")
+        void blockOrder() throws Exception {
+            JsonNode blocks = sentBody(payload()).get("blocks");
 
-            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-            com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(bodyCaptor.getValue());
+            assertThat(blocks.size()).isEqualTo(5);
+            assertThat(blocks.get(0).get("type").asText()).isEqualTo("header");
+            assertThat(blocks.get(1).get("type").asText()).isEqualTo("section");
+            assertThat(blocks.get(1).has("fields")).isTrue();
+            assertThat(blocks.get(2).get("type").asText()).isEqualTo("section");
+            assertThat(blocks.get(2).has("text")).isTrue();
+            assertThat(blocks.get(3).get("type").asText()).isEqualTo("actions");
+            assertThat(blocks.get(4).get("type").asText()).isEqualTo("context");
+        }
 
-            // Exactly one key and its value equals payload.toText().
-            assertThat(node.size()).isEqualTo(1);
-            assertThat(node.get("text").asText()).isEqualTo(p.toText());
+        @Test
+        @DisplayName("the header shows the severity emoji, severity and title as plain text with emoji on")
+        void header() throws Exception {
+            JsonNode header = sentBody(payload()).get("blocks").get(0);
+
+            assertThat(header.get("text").get("type").asText()).isEqualTo("plain_text");
+            assertThat(header.get("text").get("emoji").asBoolean()).isTrue();
+            assertThat(header.get("text").get("text").asText()).isEqualTo(":red_circle: CRITICAL: OOM in payments");
+        }
+
+        @Test
+        @DisplayName("the grid holds namespace, workload, pod and validation, in that order")
+        void grid() throws Exception {
+            JsonNode fields = sentBody(payload()).get("blocks").get(1).get("fields");
+
+            assertThat(fields.size()).isEqualTo(4);
+            assertThat(fields.get(0).get("text").asText()).isEqualTo("*Namespace*\n`shop`");
+            assertThat(fields.get(1).get("text").asText()).isEqualTo("*Workload*\n`payments`");
+            assertThat(fields.get(2).get("text").asText()).isEqualTo("*Pod*\n`payments-7d9f`");
+            assertThat(fields.get(3).get("text").asText()).isEqualTo("*Validation*\nSUPPORTED");
+        }
+
+        @Test
+        @DisplayName("the summary is a plain text section")
+        void summary() throws Exception {
+            JsonNode text = sentBody(payload()).get("blocks").get(2).get("text");
+
+            assertThat(text.get("type").asText()).isEqualTo("plain_text");
+            assertThat(text.get("text").asText()).isEqualTo("Memory limit too low");
+        }
+
+        @Test
+        @DisplayName("the button opens the analysis link")
+        void button() throws Exception {
+            JsonNode button = sentBody(payload()).get("blocks").get(3).get("elements").get(0);
+
+            assertThat(button.get("type").asText()).isEqualTo("button");
+            assertThat(button.get("url").asText()).isEqualTo("https://ui.example.test/active-issues/diag_abc");
+            assertThat(button.get("text").get("text").asText()).isEqualTo("Open analysis in Causa");
+        }
+
+        @Test
+        @DisplayName("without a link the button is left out and the analysis id is still shown")
+        void noLink() throws Exception {
+            JsonNode blocks = sentBody(payloadWith("Title", "Summary", "pod-1", null)).get("blocks");
+
+            assertThat(blocks.size()).isEqualTo(4);
+            assertThat(blocks.get(3).get("type").asText()).isEqualTo("context");
+            assertThat(blocks.get(3).get("elements").get(0).get("text").asText()).isEqualTo("Analysis `diag_abc`");
+        }
+
+        @Test
+        @DisplayName("the analysis id is shown in a code span")
+        void analysisId() throws Exception {
+            JsonNode context = sentBody(payload()).get("blocks").get(4);
+
+            assertThat(context.get("elements").get(0).get("text").asText()).isEqualTo("Analysis `diag_abc`");
+        }
+
+        @Test
+        @DisplayName("Slack control characters in grid values are escaped so nobody can be pinged")
+        void controlCharactersEscaped() throws Exception {
+            JsonNode node = sentBody(payloadWith("Title", "Summary", "<!channel> & <!here>", null));
+            JsonNode pod = node.get("blocks").get(1).get("fields").get(2);
+
+            assertThat(pod.get("text").asText()).isEqualTo("*Pod*\n`&lt;!channel&gt; &amp; &lt;!here&gt;`");
+            assertThat(pod.get("text").asText()).doesNotContain("<");
+        }
+
+        @Test
+        @DisplayName("a backtick in a value cannot end its own code span")
+        void backtickReplaced() throws Exception {
+            JsonNode node = sentBody(payloadWith("Title", "Summary", "pod`x", null));
+
+            assertThat(node.get("blocks").get(1).get("fields").get(2).get("text").asText())
+                    .isEqualTo("*Pod*\n`pod'x`");
+        }
+
+        @Test
+        @DisplayName("a title that is too long for a header is cut to 150 characters")
+        void longHeaderCut() throws Exception {
+            JsonNode node = sentBody(payloadWith("x".repeat(200), "Summary", "pod-1", null));
+            String header = node.get("blocks").get(0).get("text").get("text").asText();
+
+            assertThat(header).hasSize(SlackNotifier.MAX_HEADER);
+            assertThat(header).endsWith("...");
+        }
+
+        @Test
+        @DisplayName("a cut header never ends in half of an emoji pair")
+        void headerCutKeepsPairs() throws Exception {
+            // Title made of 4-byte characters, so the cut point can land inside a surrogate pair.
+            JsonNode node = sentBody(payloadWith("\uD83D\uDE00".repeat(100), "Summary", "pod-1", null));
+            String header = node.get("blocks").get(0).get("text").get("text").asText();
+
+            assertThat(header.length()).isLessThanOrEqualTo(SlackNotifier.MAX_HEADER);
+            String withoutDots = header.substring(0, header.length() - 3);
+            assertThat(Character.isHighSurrogate(withoutDots.charAt(withoutDots.length() - 1))).isFalse();
+        }
+
+        @Test
+        @DisplayName("the emoji follows the severity")
+        void emojiBySeverity() throws Exception {
+            NotificationPayload warning = new NotificationPayload("diag_abc", "T", "S", "WARNING", "w", "p", "n", "SUPPORTED", null);
+            NotificationPayload info = new NotificationPayload("diag_abc", "T", "S", "INFO", "w", "p", "n", "SUPPORTED", null);
+
+            assertThat(sentBody(warning).get("blocks").get(0).get("text").get("text").asText())
+                    .startsWith(":large_yellow_circle: WARNING");
+            org.mockito.Mockito.clearInvocations(httpSender);
+            assertThat(sentBody(info).get("blocks").get(0).get("text").get("text").asText())
+                    .startsWith(":large_blue_circle: INFO");
         }
 
         @Test
