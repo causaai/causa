@@ -119,7 +119,7 @@ public final class ApiConstants {
          * GET  /api/v1/cluster/inventory            — aggregated inventory (?namespace, ?workloadType, ?refresh)
          * GET  /api/v1/cluster/namespaces           — namespaces
          * GET  /api/v1/cluster/workloads            — workloads (?namespace, ?workloadType)
-         * GET  /api/v1/cluster/datasources          — telemetry datasources
+         * GET  /api/v1/cluster/pods                 — pods
          */
         public static final class Cluster {
             private Cluster() {}
@@ -130,7 +130,7 @@ public final class ApiConstants {
             public static final String INVENTORY_SEGMENT   = "/inventory";
             public static final String NAMESPACES_SEGMENT  = "/namespaces";
             public static final String WORKLOADS_SEGMENT   = "/workloads";
-            public static final String DATASOURCES_SEGMENT = "/datasources";
+            public static final String PODS_SEGMENT        = "/pods";
 
             // Query parameters
             public static final String QUERY_NAMESPACE     = "namespace";

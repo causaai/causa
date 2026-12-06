@@ -28,7 +28,7 @@ import org.apache.commons.lang3.RandomStringUtils;
  *   llm_configs      → llm_cnf_&lt;16&gt;
  *   cluster_namespaces  → clu_nsp_&lt;16&gt;
  *   cluster_workloads   → clu_wkl_&lt;16&gt;
- *   cluster_datasources → clu_dts_&lt;16&gt;
+ *   cluster_pods        → clu_pod_&lt;16&gt;
  * </pre>
  *
  * @since 0.0.1
@@ -96,11 +96,11 @@ public final class IdUtils {
     }
 
     /**
-     * Generates a unique cluster datasource ID: {@code clu_dts_<16-char-alphanumeric>}.
-     * Total length = 24 chars. Used for {@code cluster_datasources} rows.
+     * Generates a unique cluster pods ID: {@code clu_pod_<16-char-alphanumeric>}.
+     * Total length = 24 chars. Used for {@code cluster_pods} rows.
      */
-    public static String generateClusterDatasourceId() {
-        return "clu_dts_" + randomAlphanumeric16();
+    public static String generateClusterPodId() {
+        return "clu_pod_" + randomAlphanumeric16();
     }
 
     /** Returns 16 alphanumeric characters from a SecureRandom source. */
