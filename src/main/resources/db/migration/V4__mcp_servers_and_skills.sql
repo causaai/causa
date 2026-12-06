@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS mcp_servers (
     updated_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT pk_mcp_servers      PRIMARY KEY (id),
-    CONSTRAINT uq_mcp_servers_name UNIQUE (name)
+    CONSTRAINT uq_mcp_servers_name UNIQUE (name),
+    CONSTRAINT ck_mcp_servers_timeout_positive CHECK (timeout_ms > 0)
 );
 
 
