@@ -104,6 +104,14 @@ causa:
     name: ${CAUSA_CLUSTER_NAME:default}
     target-cluster-type: ${CAUSA_CLUSTER_TARGET_TYPE:cluster}
 
+  # Cluster Inventory Discovery (Kubernetes / OpenShift)
+  # enable-watcher: when true, background watch streams start on application startup
+  #                 and keep the PostgreSQL inventory cache in sync with the cluster.
+  #                 When false, no watchers are started and the cache is only
+  #                 refreshed on demand (?refresh=true).
+  inventory:
+    enable-watcher: ${CAUSA_INVENTORY_ENABLE_WATCHER:true}
+
   # LLM Configuration (LangChain4J)
   llm:
     provider: ${LLM_PROVIDER:}
