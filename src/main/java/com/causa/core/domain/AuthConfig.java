@@ -21,7 +21,7 @@ import java.util.Map;
  *   LLM — SA_JSON_KEY:         authType, credentialsJson*  (projectId, location → additional_config)
  *   LLM — CUSTOM_HEADERS:      authType, headers*
  *
- *   Integrations — SLACK:      authType, token*
+ *   Integrations — SLACK:      authType          (webhook URL only — no token)
  *   Integrations — JIRA:       authType, username, token*
  *   Integrations — GITHUB:     authType, token*
  *
@@ -40,7 +40,7 @@ public record AuthConfig(
 
     String apiKey,              // encrypted — DATADOG (ingest), LLM (API_KEY)
     String appKey,              // encrypted — DATADOG only (read/query access)
-    String token,               // encrypted — INSTANA, OTHER, SLACK, JIRA, GITHUB: bearer/api/jwt token
+    String token,               // encrypted — INSTANA, OTHER, JIRA, GITHUB: bearer/api/jwt token
 
     String credentialsJson,     // encrypted — SA_JSON_KEY: service-account JSON blob
     Map<String, String> headers,// encrypted — CUSTOM_HEADERS: full header map
