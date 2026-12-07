@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Causa Backend - Bring Your Own MCP: servers, tools and skills
--- Flyway Migration: V4
+-- Flyway Migration: V5
 -- PostgreSQL 14+
 --
 -- Replaces the static mcp.json file as the runtime source of MCP config.
