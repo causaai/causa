@@ -377,7 +377,7 @@ Stored in `external_configs` with `category = INTEGRATION`. Same `UNIQUE(platfor
 **Supported platforms:** `SLACK`, `JIRA`, `GITHUB`
 
 **Sensitive fields masked in responses:**
-- `SLACK`: `token`
+- `SLACK`: _(none — authenticates via the incoming-webhook URL)_
 - `JIRA`: `token`, `password`
 - `GITHUB`: `token`
 
@@ -396,10 +396,6 @@ curl -X PUT http://localhost:8080/api/v1/configs/integrations/SLACK \
     "name": "slack-alerts",
     "url": "<SLACK_WEBHOOK_URL>",
     "is_active": true,
-    "auth_config": {
-      "authType": "WEBHOOK",
-      "token": "<SLACK_BOT_TOKEN>"
-    },
     "additional_config": {
       "channel": "#rca-alerts"
     }
