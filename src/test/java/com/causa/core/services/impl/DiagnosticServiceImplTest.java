@@ -112,10 +112,10 @@ class DiagnosticServiceImplTest {
                 objectMapper,
                 validator,
                 rcaValidatorInstance,
+                evidenceRankerInstance,
                 evidenceHarvesters,
                 externalConfigCache,
                 jiraClient
-                evidenceRankerInstance
         );
     }
 
@@ -467,6 +467,10 @@ class DiagnosticServiceImplTest {
 
             assertEquals("JIRA_NOT_CONFIGURED", ex.getErrorType());
             verifyNoInteractions(jiraClient);
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // resolveValidationScore
     // -------------------------------------------------------------------------
 

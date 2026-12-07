@@ -108,10 +108,10 @@ public class DiagnosticServiceImpl implements DiagnosticService {
                                   ObjectMapper objectMapper,
                                   Validator validator,
                                   Instance<RcaValidator> rcaValidatorInstance,
+                                  Instance<EvidenceRanker> evidenceRankerInstance,
                                   Instance<EvidenceHarvester> evidenceHarvesters,
                                   ExternalConfigCache externalConfigCache,
                                   JiraClient jiraClient) {
-                                  Instance<EvidenceRanker> evidenceRankerInstance) {
         this.diagnosticRepository = diagnosticRepository;
         this.alertRepository      = alertRepository;
         this.mcpRegistry          = mcpRegistry;
