@@ -1,5 +1,6 @@
 package com.causa.agent.contract;
 
+import com.causa.agent.common.constants.AgentConstants;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.Instant;
@@ -131,7 +132,7 @@ public record AgentResult(
         }
 
         public AgentResult build() {
-            java.util.Objects.requireNonNull(status, "Execution status must be explicitly set on AgentResult");
+            java.util.Objects.requireNonNull(status, AgentConstants.ERR_EXECUTION_STATUS_NULL);
             return new AgentResult(
                     id, correlationId, agentName, operation, status,
                     output, validationResult, externalRef, error,

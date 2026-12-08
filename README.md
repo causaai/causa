@@ -1,6 +1,6 @@
 # Causa Multi-Agent System
 
-Causa provides a multi-agent orchestration and diagnostic framework built on Quarkus and Java 21. It enables declarative agent definitions, isolated tool execution, structured message contracts, and automated dual-layer validation.
+Causa provides a multi-agent orchestration and diagnostic framework built on Quarkus and Java 21. It enables declarative agent definitions, isolated tool execution, structured message contracts, in-memory profile registries, and automated dual-layer validation.
 
 ---
 
@@ -15,6 +15,11 @@ Causa provides a multi-agent orchestration and diagnostic framework built on Qua
                           ┌───────────────────────────┐
                           │    AgentInvokeResource    │
                           └─────────────┬─────────────┘
+                                        │
+                                        ▼
+                          ┌───────────────────────────┐
+                          │       AgentFactory        │◄──── AgentRegistry
+                          └─────────────┬─────────────┘      (AgentLoader)
                                         │
                                         ▼
                           ┌───────────────────────────┐
@@ -43,7 +48,7 @@ Causa provides a multi-agent orchestration and diagnostic framework built on Qua
 * **`AgentRequest`**: Immutable input contract containing:
   * `id`: Unique run identifier
   * `correlationId`: Distributed trace / incident correlation ID
-  * `agentName`: Target agent to execute (e.g., `diagnosis`, `remediation`)
+  * `agentName`: Target agent to execute (e.g., `diagnosis`, `scm`, `perf`)
   * `operation`: Specific task or operation mode (e.g., `run`, `validate`)
   * `input`: Input payload as an unmodifiable key-value map
 
@@ -55,20 +60,15 @@ Causa provides a multi-agent orchestration and diagnostic framework built on Qua
   * `error`: Error message in case of failure
   * `startedAt`, `finishedAt`: Execution timestamps
 
-### 2. Declarative Agent Spec (`com.causa.agent.registry`)
+### 2. Registry & Loader (`com.causa.agent.registry`)
 
-* **`Agent`**: Encapsulates agent metadata and specification:
-  * `metadata`: Agent name and description
-  * `spec`:
-    * `prompts`: References to system and task prompt templates
-    * `llm`: Model configuration (temperature, max tokens, provider)
-    * `workflows`: Pre-execution data processing workflows
-    * `tools` / `skills`: Allowed MCP tools and runtime skills
-    * `validation`: Verification strategy and thresholds
-    * `limits`: Timeout, recursion depth, and retry limits
+* **`Agent`**: Declarative data record encapsulating agent metadata and spec (prompts, LLM config, workflows, MCP servers, skills, validation, limits).
+* **`AgentRegistry`**: In-memory CDI-managed thread-safe registry holding loaded `Agent` definitions (`register`, `get`, `has`, `list`, `size`, `clear`).
+* **`AgentLoader`**: Discovers and parses declarative `profile.yaml` / `agent.yaml` definitions from paths, input streams, and directory hierarchies (supporting `$AGENTS_DIR` overlay).
 
-### 3. Agent Runtime (`com.causa.agent`)
+### 3. Agent Factory & Runtime (`com.causa.agent`)
 
+* **`AgentFactory`**: CDI service that assembles `RunnableAgent` instances from registered agent names or declarative definitions, providing scaffolding fallback defaults.
 * **`RunnableAgent`**: Manages the step-by-step lifecycle of an agent execution:
   1. Unpacks input payload into execution context
   2. Dispatches pre-LLM workflows
@@ -76,9 +76,13 @@ Causa provides a multi-agent orchestration and diagnostic framework built on Qua
   4. Runs rule-based and LLM-as-a-judge validation
   5. Packages and returns the final `AgentResult`
 
-### 4. REST Invocation API (`com.causa.agent.api`)
+### 4. Constants & Common Utilities (`com.causa.agent.common.constants`)
 
-* **`POST /agent/invoke`**: Entry point for invoking agents in containerized/distributed environments when running with `CAUSA_ROLE=agent`.
+* **`AgentConstants`**: Common error messages, default agent names, fallback configurations, and environment variable keys.
+
+### 5. REST Invocation API (`com.causa.agent.api`)
+
+* **`POST /agent/invoke`**: Entry point for invoking agents in containerized/distributed environments when running with `CAUSA_ROLE=agent`. Injects `AgentFactory` to execute the target agent dynamically.
 
 ---
 
@@ -87,11 +91,11 @@ Causa provides a multi-agent orchestration and diagnostic framework built on Qua
 ### Build and Run Tests
 
 ```bash
-# Run unit and integration tests
+# Run all unit tests
 ./mvnw clean test
 
-# Run agent-specific tests
-./mvnw test -Dtest=AgentInvokeResourceTest,RunnableAgentTest
+# Run agent module tests
+./mvnw test -Dtest=AgentRegistryTest,AgentLoaderTest,AgentFactoryTest,AgentInvokeResourceTest,RunnableAgentTest
 ```
 
 ### Run Locally with Quarkus Dev Mode

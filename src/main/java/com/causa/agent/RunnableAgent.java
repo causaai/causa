@@ -3,6 +3,7 @@ package com.causa.agent;
 import com.causa.agent.contract.AgentRequest;
 import com.causa.agent.contract.AgentResult;
 import com.causa.agent.registry.Agent;
+import com.causa.agent.common.constants.AgentConstants;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -26,7 +27,7 @@ public class RunnableAgent {
     private final Agent definition;
 
     public RunnableAgent(Agent definition) {
-        this.definition = Objects.requireNonNull(definition, "Agent definition must not be null");
+        this.definition = Objects.requireNonNull(definition, AgentConstants.ERR_AGENT_DEFINITION_NULL);
     }
 
     public Agent getDefinition() {
