@@ -1,6 +1,6 @@
 # Causa Multi-Agent System
 
-Causa provides a multi-agent orchestration and diagnostic framework built on Quarkus and Java 21. It enables declarative agent definitions, isolated tool execution, structured message contracts, in-memory profile registries, and automated dual-layer validation.
+Causa provides a multi-agent orchestration and diagnostic framework built on Quarkus and Java 21. It enables declarative agent definitions, isolated tool execution, structured message contracts, in-memory agent registries, and automated dual-layer validation.
 
 ---
 
@@ -64,7 +64,7 @@ Causa provides a multi-agent orchestration and diagnostic framework built on Qua
 
 * **`Agent`**: Declarative data record encapsulating agent metadata and spec (prompts, LLM config, workflows, MCP servers, skills, validation, limits).
 * **`AgentRegistry`**: In-memory CDI-managed thread-safe registry holding loaded `Agent` definitions (`register`, `get`, `has`, `list`, `size`, `clear`).
-* **`AgentLoader`**: Discovers and parses declarative `profile.yaml` / `agent.yaml` definitions from paths, input streams, and directory hierarchies (supporting `$AGENTS_DIR` overlay).
+* **`AgentLoader`**: Discovers and parses declarative `agent.yaml` definitions from paths, input streams, and directory hierarchies (supporting `$AGENTS_DIR` overlay).
 
 ### 3. Agent Factory & Runtime (`com.causa.agent`)
 

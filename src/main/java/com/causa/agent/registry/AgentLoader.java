@@ -17,7 +17,7 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
- * Discovers and parses declarative agent profile YAML definitions ({@code profile.yaml} or {@code agent.yaml}).
+ * Discovers and parses declarative agent YAML definitions ({@code agent.yaml}).
  */
 @ApplicationScoped
 public class AgentLoader {
@@ -55,25 +55,25 @@ public class AgentLoader {
     }
 
     /**
-     * Parses an agent definition from a file path (e.g. {@code profile.yaml}).
+     * Parses an agent definition from a file path (e.g. {@code agent.yaml}).
      *
-     * @param filePath Path to the YAML profile file
+     * @param filePath Path to the YAML agent definition file
      * @return Parsed {@link Agent}
      * @throws IOException If file reading or parsing fails
      */
     public Agent loadFromPath(Path filePath) throws IOException {
         Objects.requireNonNull(filePath, AgentConstants.ERR_FILE_PATH_NULL);
         if (!Files.exists(filePath) || !Files.isRegularFile(filePath)) {
-            throw new IllegalArgumentException("Profile path does not exist or is not a file: " + filePath);
+            throw new IllegalArgumentException("Agent file path does not exist or is not a file: " + filePath);
         }
         return yamlMapper.readValue(filePath.toFile(), Agent.class);
     }
 
     /**
-     * Discovers and loads all agent profiles within a given root directory.
-     * Scans for files named {@code profile.yaml}, {@code profile.yml}, {@code agent.yaml}, or {@code agent.yml}.
+     * Discovers and loads all agent definitions within a given root directory.
+     * Scans for files named {@code agent.yaml} or {@code agent.yml}.
      *
-     * @param directory Root directory containing agent profile sub-folders
+     * @param directory Root directory containing agent definition sub-folders
      * @return List of parsed agents
      */
     public List<Agent> discoverAndLoad(Path directory) {
@@ -83,37 +83,35 @@ public class AgentLoader {
 
         List<Agent> loadedAgents = new ArrayList<>();
         try (Stream<Path> stream = Files.walk(directory, 3)) {
-            List<Path> profileFiles = stream
+            List<Path> agentFiles = stream
                     .filter(Files::isRegularFile)
                     .filter(path -> {
                         String fileName = path.getFileName().toString();
-                        return fileName.equalsIgnoreCase("profile.yaml") ||
-                                fileName.equalsIgnoreCase("profile.yml") ||
-                                fileName.equalsIgnoreCase("agent.yaml") ||
+                        return fileName.equalsIgnoreCase("agent.yaml") ||
                                 fileName.equalsIgnoreCase("agent.yml");
                     })
                     .toList();
 
-            for (Path profileFile : profileFiles) {
+            for (Path agentFile : agentFiles) {
                 try {
-                    Agent agent = loadFromPath(profileFile);
+                    Agent agent = loadFromPath(agentFile);
                     if (agent.name() != null && !agent.name().isBlank()) {
                         loadedAgents.add(agent);
-                        LOG.infof("Loaded agent profile '%s' from %s", agent.name(), profileFile);
+                        LOG.infof("Loaded agent definition '%s' from %s", agent.name(), agentFile);
                     }
                 } catch (Exception e) {
-                    LOG.errorf(e, "Failed to load agent profile from %s: %s", profileFile, e.getMessage());
+                    LOG.errorf(e, "Failed to load agent definition from %s: %s", agentFile, e.getMessage());
                 }
             }
         } catch (IOException e) {
-            LOG.errorf(e, "Error scanning directory %s for agent profiles: %s", directory, e.getMessage());
+            LOG.errorf(e, "Error scanning directory %s for agent definitions: %s", directory, e.getMessage());
         }
 
         return loadedAgents;
     }
 
     /**
-     * Discovers agent profiles from the environment-configured {@code $AGENTS_DIR} and registers them into the registry.
+     * Discovers agent definitions from the environment-configured {@code $AGENTS_DIR} and registers them into the registry.
      *
      * @param registry Target {@link AgentRegistry}
      */

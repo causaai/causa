@@ -122,8 +122,8 @@ class AgentLoaderTest {
 
     @Test
     void shouldLoadAgentFromFilePath(@TempDir Path tempDir) throws IOException {
-        Path profilePath = tempDir.resolve("profile.yaml");
-        Files.writeString(profilePath, """
+        Path agentPath = tempDir.resolve("agent.yaml");
+        Files.writeString(agentPath, """
                 apiVersion: causa/v1
                 kind: Agent
                 metadata:
@@ -131,7 +131,7 @@ class AgentLoaderTest {
                   description: Source code PR agent
                 """);
 
-        Agent agent = loader.loadFromPath(profilePath);
+        Agent agent = loader.loadFromPath(agentPath);
         assertThat(agent.name()).isEqualTo("scm");
         assertThat(agent.description()).isEqualTo("Source code PR agent");
     }
@@ -139,14 +139,14 @@ class AgentLoaderTest {
     @Test
     void shouldDiscoverAndLoadAgentsInDirectoryTree(@TempDir Path tempDir) throws IOException {
         Path diagDir = Files.createDirectories(tempDir.resolve("diagnosis"));
-        Files.writeString(diagDir.resolve("profile.yaml"), """
+        Files.writeString(diagDir.resolve("agent.yaml"), """
                 metadata:
                   name: diagnosis
                   description: Diagnosis agent
                 """);
 
         Path scmDir = Files.createDirectories(tempDir.resolve("scm"));
-        Files.writeString(scmDir.resolve("agent.yaml"), """
+        Files.writeString(scmDir.resolve("agent.yml"), """
                 metadata:
                   name: scm
                   description: SCM agent
