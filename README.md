@@ -156,7 +156,7 @@ curl -X POST http://127.0.0.1:8080/agent/invoke \
 ### 2. Build Container Image
 
 ```bash
-docker build -t quay.io/shbirada/causa-backend:agent .
+docker build -t quay.io/causa/causa-backend:agent .
 ```
 
 ### 3. Run Container
@@ -165,5 +165,5 @@ docker build -t quay.io/shbirada/causa-backend:agent .
 docker run -d --name causa-agent \
   -p 8080:8080 \
   -e CAUSA_ROLE=agent \
-  quay.io/shbirada/causa-backend:agent
+  quay.io/causa/causa-backend:agent
 ```
