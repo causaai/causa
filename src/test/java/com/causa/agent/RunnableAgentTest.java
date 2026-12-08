@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RunnableAgentTest {
 
@@ -55,5 +56,32 @@ class RunnableAgentTest {
         assertThat(result.output()).containsEntry("alertName", "OOMKilled");
         assertThat(result.validationResult()).isNotNull();
         assertThat(result.validationResult().verdict()).isEqualTo("VERIFIED");
+    }
+
+    @Test
+    void shouldRequireStatusWhenBuildingAgentResult() {
+        assertThatThrownBy(() -> AgentResult.builder()
+                .id("run-123")
+                .agentName("diagnosis")
+                .build())
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("Execution status must be explicitly set");
+    }
+
+    @Test
+    void shouldDefensivelyCopyCollectionsInContracts() {
+        Map<String, Object> mutableInput = new java.util.HashMap<>();
+        mutableInput.put("key", "initial");
+
+        AgentRequest request = AgentRequest.builder()
+                .id("run-defensive")
+                .agentName("diagnosis")
+                .input(mutableInput)
+                .build();
+
+        mutableInput.put("key", "mutated");
+        assertThat(request.input().get("key")).isEqualTo("initial");
+        assertThatThrownBy(() -> request.input().put("new", "val"))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 }

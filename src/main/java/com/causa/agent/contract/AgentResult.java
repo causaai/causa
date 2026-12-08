@@ -35,6 +35,10 @@ public record AgentResult(
         Instant startedAt,
         Instant finishedAt
 ) {
+    public AgentResult {
+        output = output != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(output)) : Collections.emptyMap();
+    }
+
     public enum Status {
         RUNNING,
         SUCCEEDED,
@@ -48,7 +52,11 @@ public record AgentResult(
             String ruleVerdict,
             String llmVerdict,
             Map<String, Object> details
-    ) {}
+    ) {
+        public ValidationSummary {
+            details = details != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(details)) : Collections.emptyMap();
+        }
+    }
 
     public static Builder builder() {
         return new Builder();
@@ -59,7 +67,7 @@ public record AgentResult(
         private String correlationId;
         private String agentName;
         private String operation;
-        private Status status = Status.SUCCEEDED;
+        private Status status;
         private Map<String, Object> output = Collections.emptyMap();
         private ValidationSummary validationResult;
         private String externalRef;
@@ -93,7 +101,7 @@ public record AgentResult(
         }
 
         public Builder output(Map<String, Object> output) {
-            this.output = output != null ? output : Collections.emptyMap();
+            this.output = output != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(output)) : Collections.emptyMap();
             return this;
         }
 
@@ -123,6 +131,7 @@ public record AgentResult(
         }
 
         public AgentResult build() {
+            java.util.Objects.requireNonNull(status, "Execution status must be explicitly set on AgentResult");
             return new AgentResult(
                     id, correlationId, agentName, operation, status,
                     output, validationResult, externalRef, error,

@@ -64,11 +64,11 @@ public record Agent(
             Limits limits
     ) {
         public Spec {
-            if (workflows == null) workflows = Collections.emptyList();
-            if (mcpServers == null) mcpServers = Collections.emptyList();
-            if (skills == null) skills = Collections.emptyList();
-            if (rules == null) rules = Collections.emptyList();
-            if (operations == null) operations = List.of("run");
+            workflows = workflows != null ? List.copyOf(workflows) : Collections.emptyList();
+            mcpServers = mcpServers != null ? List.copyOf(mcpServers) : Collections.emptyList();
+            skills = skills != null ? List.copyOf(skills) : Collections.emptyList();
+            rules = rules != null ? List.copyOf(rules) : Collections.emptyList();
+            operations = operations != null ? List.copyOf(operations) : List.of("run");
             if (limits == null) limits = Limits.defaultLimits();
         }
 
@@ -115,7 +115,14 @@ public record Agent(
             Map<String, List<String>> permissions
     ) {
         public McpServerConfig {
-            if (permissions == null) permissions = Collections.emptyMap();
+            permissions = permissions != null
+                    ? Collections.unmodifiableMap(permissions.entrySet().stream()
+                            .collect(java.util.stream.Collectors.toMap(
+                                    Map.Entry::getKey,
+                                    e -> e.getValue() != null ? List.copyOf(e.getValue()) : Collections.emptyList(),
+                                    (a, b) -> b,
+                                    java.util.LinkedHashMap::new)))
+                    : Collections.emptyMap();
         }
 
         public List<String> getAllowedTools() {

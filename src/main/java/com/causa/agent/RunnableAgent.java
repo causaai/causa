@@ -74,7 +74,7 @@ public class RunnableAgent {
                     .agentName(getName())
                     .operation(operation)
                     .status(AgentResult.Status.SUCCEEDED)
-                    .output(Collections.unmodifiableMap(context))
+                    .output(Collections.unmodifiableMap(new java.util.LinkedHashMap<>(context)))
                     .validationResult(validationSummary)
                     .startedAt(startedAt)
                     .finishedAt(finishedAt)

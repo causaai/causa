@@ -28,12 +28,8 @@ public record AgentRequest(
         if (operation == null || operation.isBlank()) {
             operation = "run";
         }
-        if (input == null) {
-            input = Collections.emptyMap();
-        }
-        if (parameters == null) {
-            parameters = Collections.emptyMap();
-        }
+        input = input != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(input)) : Collections.emptyMap();
+        parameters = parameters != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(parameters)) : Collections.emptyMap();
     }
 
     public static Builder builder() {
@@ -69,12 +65,12 @@ public record AgentRequest(
         }
 
         public Builder input(Map<String, Object> input) {
-            this.input = input != null ? input : Collections.emptyMap();
+            this.input = input != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(input)) : Collections.emptyMap();
             return this;
         }
 
         public Builder parameters(Map<String, Object> parameters) {
-            this.parameters = parameters != null ? parameters : Collections.emptyMap();
+            this.parameters = parameters != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(parameters)) : Collections.emptyMap();
             return this;
         }
 
