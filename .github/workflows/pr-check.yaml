@@ -21,9 +21,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          mvn-dependency-path: '**/pom.xml'
 
       - name: Compile with Maven (skip tests)
-        run: mvn clean compile -DskipTests
+        run: |
+          POM="pom.xml"
+          if [ ! -f "$POM" ]; then
+            POM=$(find . -maxdepth 3 -name "pom.xml" | head -n 1)
+          fi
+          mvn -f "$POM" clean compile -DskipTests
 
   test:
     name: Run Functional Tests
@@ -39,6 +45,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          mvn-dependency-path: '**/pom.xml'
 
       - name: Run tests with Maven
-        run: mvn clean test
+        run: |
+          POM="pom.xml"
+          if [ ! -f "$POM" ]; then
+            POM=$(find . -maxdepth 3 -name "pom.xml" | head -n 1)
+          fi
+          mvn -f "$POM" clean test
