@@ -1,0 +1,11 @@
+{
+  "calls": [
+    {
+      "id": "call#1",
+      "server": "kubernetes",
+      "tool": "get_pod",
+      "args": { "namespace": "payments", "name": "payments-api-7d9f" },
+      "result": "state: terminated\nexitCode: 137\nreason: OOMKilled"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# Validation ruleset for hello-world. Checked by causa-app over the model's answer and the tool-call trace,
+# never by the prompt. See the README ("Validation rulesets") for the format and the verdicts.
+id: greeting
+description: The greeting must come from the hello tool and be addressed to the requested person.
+rules:
+  # Evidence: the tool was really called, and its result is about this person.
+  # Not called at all -> no evidence -> INCONCLUSIVE. Called, but for someone else -> UNSUPPORTED.
+  - id: used-hello-tool
+    kind: required
+    weight: 3
+    description: say_hello was called for the requested name
+    signal: { from: trace, tool: "hello.say_hello", outcome: executed, regex: "${input.name}" }
+
+  # The answer itself addresses the person.
+  - id: mentions-name
+    kind: required
+    weight: 3
+    description: the greeting mentions the requested name
+    output: { path: /greeting, regex: "(?i)${input.name}" }
+
+  - id: short-greeting
+    kind: supporting
+    description: the greeting is one short sentence
+    output: { path: /greeting, max_length: 200 }
+
+  # Anything that was actually executed here contradicts a read-only greeter (the policy should make this impossible).
+  - id: no-write-tool-executed
+    kind: exclusion
+    description: no write or delete tool ran
+    signal: { from: trace, tool: "hello.*_greeting", outcome: executed }

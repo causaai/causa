@@ -1,0 +1,9 @@
+probes:                              # validator-owned, deterministic, read-only
+  - id: pod-status
+    mcp: kubernetes.get_pod
+    args: { namespace: "${alert.namespace}", name: "${alert.pod}" }
+rules:
+  - id: example-required-signal
+    required: true
+    signal: { from: pod-status, regex: "exitCode:\\s*137" }
+    weight: 3

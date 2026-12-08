@@ -1,0 +1,19 @@
+{
+  "turns": [
+    {
+      "tool_calls": [
+        { "tool": "kubernetes.get_pod", "args": { "namespace": "payments", "name": "payments-api-7d9f" } }
+      ]
+    },
+    {
+      "final": {
+        "anomaly_type": "EXAMPLE_ANOMALY",
+        "findings": [
+          { "text": "Container was terminated with exit code 137.", "evidence": ["call#1"] }
+        ],
+        "evidence": ["call#1"],
+        "confidence": 0.9
+      }
+    }
+  ]
+}

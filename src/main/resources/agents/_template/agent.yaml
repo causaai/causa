@@ -1,0 +1,64 @@
+# Agent spec template. Copy this folder (`causa new-agent <id>`) and edit.
+# Rule: no secret values in this file, only references (${secret:NAME}, ${env:NAME}).
+# LLM credentials are NOT defined here. They live in the global config/llm-providers.yml;
+# an agent names only a provider, so rotating a key never touches an agent.
+#
+# Optional reuse mechanisms (see "Templates" and "Spec inheritance" in the platform docs):
+#   extends: <base-agent>           # reuse prompts, skills, rulesets; override only what differs
+#   from_template: <template-id>    # instantiate a parameterised template
+#   params: { key: value }
+#
+# To make this folder a parameterised template, uncomment:
+# template: true
+# params:
+#   namespace: { type: string, required: true }
+#   model:     { type: string, default: claude-sonnet-4 }
+
+apiVersion: causa/v1
+id: my-agent                          # unique; with a template use e.g. "my-agent-${param.namespace}"
+version: 1.0.0
+description: One-line description of what this agent does
+
+capabilities: [my-capability]
+trigger: { type: alert }              # alert | schedule | http | manual
+
+llm:
+  provider: anthropic                 # must exist in config/llm-providers.yml
+  model: claude-sonnet-4              # or "${param.model}" in a template
+  fallback: { provider: ollama, model: llama3.1 }
+  max_tool_iterations: 10
+
+prompts:
+  system: prompts/system.md
+  task:   prompts/task.md
+
+skills: [example-skill]               # agent skills/ override shared/skills/
+
+mcp:
+  servers: [kubernetes]               # names defined in shared/mcp/mcp.json
+  # To pick a named identity: servers: [{ name: github, credential: code-writer }]
+  allow_tools: ["kubernetes.get_*", "kubernetes.list_*"]   # allowlist, read-only by default
+  deny_tools:  ["*delete*", "*exec*", "*apply*"]
+
+permissions: { network: [], filesystem: none, write: false }
+limits: { timeout: 180s, max_tool_calls: 25, max_result_bytes: 20000, max_tokens: 20000 }
+
+input:
+  schema: schemas/input.schema.json
+
+output:
+  schema: schemas/output.schema.json
+
+validation:
+  evidence_source: trace              # trace | probes | both
+  claims_from: output.findings
+  require_citations: true             # claims must cite tool-call ids
+  rulesets:
+    EXAMPLE_ANOMALY: rulesets/example.yml   # keyed by the anomaly_type the agent reports
+  assertion_analyzer: llm
+  max_assertions: 15
+  aggregation: RULE_BASED_PRIORITY    # StrictConsensus | HighestConfidence | WeightedAverage | RuleBasedPriority
+  thresholds: { supported: 0.7, partial: 0.4 }
+  gate: { on_unsupported: block_pr, on_partial: draft_pr, on_inconclusive: draft_pr }
+
+evals: evals/

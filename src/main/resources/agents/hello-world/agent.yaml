@@ -1,0 +1,57 @@
+# Hello-world agent: greets the user by name, using tools from the sample hello MCP server.
+# LLM credentials are managed globally in application.properties (causa.llm.providers.*); the agent only names a provider.
+apiVersion: causa/v1
+id: hello-world
+version: 1.0.0
+description: Greets the user by name using the sample hello MCP server. Reference agent for tool permissions.
+
+capabilities: [greet]
+trigger: { type: manual }
+
+llm:
+  provider: vertex                    # defined in application.properties: causa.llm.providers.vertex.* (auth: Google ADC)
+  model: claude-sonnet-4-5@20250929   # Claude model id as published in Vertex AI Model Garden
+  temperature: 0.2
+  max_tool_iterations: 3
+
+prompts:
+  system: prompts/system.md
+  task:   prompts/task.md
+
+skills: [greeting]
+
+# Tool permissions, enforced by causa-app (not by the prompt, and not by the MCP server):
+#   - names are "<server>.<tool>"; '*' is a wildcard
+#   - a tool must match allow_tools, otherwise it is denied (default deny)
+#   - deny_tools always wins over allow_tools
+# The hello server also exposes set_greeting (write) and delete_greeting (destructive):
+#   set_greeting    -> not in allow_tools -> blocked
+#   delete_greeting -> matches deny_tools -> blocked
+mcp:
+  servers: [hello]                    # defined in mcp.json: mcpServers.hello
+  allow_tools: ["hello.say_hello", "hello.list_*"]
+  deny_tools:  ["*delete*", "*exec*", "*apply*"]
+
+permissions: { network: [], filesystem: none, write: false }
+limits: { timeout: 30s, max_tool_calls: 3, max_result_bytes: 20000, max_tokens: 1000 }
+
+input:
+  schema: schemas/input.schema.json
+
+output:
+  schema: schemas/output.schema.json
+
+# Output validation, enforced by causa-app after the output schema check (see rulesets/greeting.yml):
+#   VERIFIED -> 200 | PARTIAL, INCONCLUSIVE -> per gate | UNSUPPORTED, CONTRADICTED -> per gate.
+#   gate values: proceed (200), draft (200 with the verdict to flag it), block (422). A failing verdict
+#   gets one correction attempt first (the failed rules are sent back to the model).
+validation:
+  evidence_source: trace              # the only source implemented
+  require_citations: false            # not enforced yet in causa-app
+  rulesets:
+    greeting: rulesets/greeting.yml
+  aggregation: RULE_BASED_PRIORITY
+  thresholds: { supported: 0.7, partial: 0.4 }
+  gate: { on_unsupported: block, on_partial: draft, on_inconclusive: draft }   # on_contradicted defaults to block
+
+evals: evals/

@@ -1,0 +1,7 @@
+{
+  "alert": {
+    "name": "ExampleAlert",
+    "namespace": "payments",
+    "pod": "payments-api-7d9f"
+  }
+}
