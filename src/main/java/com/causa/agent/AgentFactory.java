@@ -1,6 +1,6 @@
-package com.causa.agents;
+package com.causa.agent;
 
-import com.causa.agents.registry.Agent;
+import com.causa.agent.registry.Agent;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**

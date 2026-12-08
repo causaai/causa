@@ -1,4 +1,4 @@
-package com.causa.agents.contract;
+package com.causa.agent.contract;
 
 import java.util.Map;
 

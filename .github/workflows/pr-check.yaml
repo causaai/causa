@@ -23,9 +23,7 @@ jobs:
           cache: maven
 
       - name: Compile with Maven (skip tests)
-        run: |
-          chmod +x ./mvnw
-          ./mvnw clean compile -DskipTests
+        run: mvn clean compile -DskipTests
 
   test:
     name: Run Functional Tests
@@ -43,6 +41,4 @@ jobs:
           cache: maven
 
       - name: Run tests with Maven
-        run: |
-          chmod +x ./mvnw
-          ./mvnw clean test
+        run: mvn clean test

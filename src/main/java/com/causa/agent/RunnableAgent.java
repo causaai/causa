@@ -1,8 +1,8 @@
-package com.causa.agents;
+package com.causa.agent;
 
-import com.causa.agents.contract.AgentRequest;
-import com.causa.agents.contract.AgentResult;
-import com.causa.agents.registry.Agent;
+import com.causa.agent.contract.AgentRequest;
+import com.causa.agent.contract.AgentResult;
+import com.causa.agent.registry.Agent;
 
 /**
  * Concrete executable instance of an agent.

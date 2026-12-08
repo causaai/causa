@@ -1,4 +1,4 @@
-package com.causa.agents.registry;
+package com.causa.agent.registry;
 
 import java.util.List;
 import java.util.Set;

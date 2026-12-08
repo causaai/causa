@@ -1,4 +1,4 @@
-package com.causa.agents.contract;
+package com.causa.agent.contract;
 
 /**
  * Status of an agent execution lifecycle.
