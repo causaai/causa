@@ -1,10 +1,19 @@
-Check for under-provisioned containers in namespace: {{namespace}} with label: {{label_selector}}
+---
+id: task
+version: 1.0.0
+inputs: [recommendation_trigger]
+output_schema: ../schemas/output.schema.json
+---
 
-Your task:
-1. Retrieve Kruize recommendations for containers matching the label selector.
-2. Check the current pod status and resource configuration via Kubernetes MCP.
-3. Compare current resource requests/limits against Kruize recommendations.
-4. If a container is under-provisioned (observed peak > current request), generate a performance diagnosis.
-5. Include current config, recommended config, delta summary, evidence metrics, and root cause explanation.
+# Task
+Investigate the under-provisioning trigger below using the available tools, following the skills in order.
 
-Return a structured Performance Diagnosis JSON with: issue_category, severity, target, kruize_context, resource_analysis, evidence, root_cause, recommended_action.
+## Steps
+1. Use `fetch-kruize-recommendations` to retrieve the Kruize recommendation JSON for the target container.
+2. Use `collect-runtime-metrics` to gather Jafra/Kruize metrics (CPU throttling %, memory RSS peak, GC pause times, JVM heap usage).
+3. Use `collect-pod-logs` to retrieve recent pod logs for the affected container, looking for OOMKilled events, GC overhead warnings, CPU throttling evidence.
+4. Use `generate-diagnosis` to correlate all evidence and produce the Performance Diagnosis JSON.
+5. Validate: every recommended value must be >= the current value (no over-provisioning).
+
+# Input
+{{recommendation_trigger}}

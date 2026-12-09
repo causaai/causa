@@ -1,16 +1,60 @@
-[
-  {
-    "server": "kruize",
-    "tool": "get_recommendations",
-    "arguments": "{\"namespace\":\"quarkus-bench\",\"container\":\"quarkus-perf-container\"}",
-    "outcome": "executed",
-    "result": "{\"current\":{\"cpu_request\":\"250m\",\"memory_request\":\"256Mi\"},\"recommended\":{\"cpu_request\":\"600m\",\"memory_request\":\"512Mi\"},\"observed_max\":{\"memory\":\"498Mi\",\"cpu\":\"480m\"}}"
-  },
-  {
-    "server": "kubernetes",
-    "tool": "get_pod",
-    "arguments": "{\"namespace\":\"quarkus-bench\",\"name\":\"quarkus-perf-app\"}",
-    "outcome": "executed",
-    "result": "{\"status\":{\"phase\":\"Running\",\"containerStatuses\":[{\"name\":\"quarkus-perf-container\",\"ready\":true,\"restartCount\":0}]},\"spec\":{\"containers\":[{\"resources\":{\"requests\":{\"memory\":\"256Mi\",\"cpu\":\"250m\"},\"limits\":{\"memory\":\"512Mi\",\"cpu\":\"500m\"}}}]}}"
-  }
-]
+{
+  "calls": [
+    {
+      "id": "call#1",
+      "server": "kruize",
+      "outcome": "executed",
+      "tool": "list_recommendations",
+      "args": {
+        "namespace": "quarkus-bench",
+        "experiment_name": "quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container"
+      },
+      "result": "{\"experiment_name\":\"quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container\",\"recommendation_model\":\"stability\",\"term\":\"flex\",\"resource_scope\":\"under-provisioned\",\"recommendation_timestamp\":\"2026-12-09T10:00:00Z\",\"current_config\":{\"cpu_request\":\"250m\",\"cpu_limit\":\"500m\",\"memory_request\":\"256Mi\",\"memory_limit\":\"512Mi\"},\"recommended_config\":{\"cpu_request\":\"600m\",\"cpu_limit\":\"1000m\",\"memory_request\":\"512Mi\",\"memory_limit\":\"768Mi\"}}"
+    },
+    {
+      "id": "call#2",
+      "server": "kruize",
+      "outcome": "executed",
+      "tool": "get_experiment_results",
+      "args": {
+        "experiment_name": "quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container"
+      },
+      "result": "{\"cpu_throttling_percent\":42.8,\"memory_rss_peak\":\"498Mi\",\"memory_utilization_percent\":97.2}"
+    },
+    {
+      "id": "call#3",
+      "server": "jafra",
+      "outcome": "executed",
+      "tool": "get_jvm_metrics",
+      "args": {
+        "namespace": "quarkus-bench",
+        "container": "quarkus-perf-container"
+      },
+      "result": "{\"gc_pause_time_ms_p99\":310,\"jvm_heap_used_percent\":91.5}"
+    },
+    {
+      "id": "call#4",
+      "server": "kubernetes",
+      "outcome": "executed",
+      "tool": "list_pods",
+      "args": {
+        "namespace": "quarkus-bench",
+        "label_selector": "ibm.runtimes.monitoring=true"
+      },
+      "result": "{\"pods\":[{\"name\":\"quarkus-perf-app-7d9f\",\"status\":\"Running\",\"containers\":[\"quarkus-perf-container\"]}]}"
+    },
+    {
+      "id": "call#5",
+      "server": "kubernetes",
+      "outcome": "executed",
+      "tool": "get_pod_logs",
+      "args": {
+        "namespace": "quarkus-bench",
+        "name": "quarkus-perf-app-7d9f",
+        "container": "quarkus-perf-container",
+        "tail_lines": 100
+      },
+      "result": "2026-12-09T09:54:12Z WARN  [io.netty.util.concurrent] EventLoop execution delayed by 285ms due to CPU throttling\n2026-12-09T09:58:41Z WARN  [jvm.gc] G1 Evacuation Pause (young) exceeded target pause time (310ms); heap near limit (468MB/512MB)"
+    }
+  ]
+}

@@ -1,22 +1,39 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PerformanceDiagnosis",
   "type": "object",
-  "required": ["issue_category", "target", "resource_analysis", "root_cause"],
+  "required": [
+    "diagnosis_id", "agent", "timestamp", "issue_category", "severity",
+    "target", "kruize_context", "resource_analysis", "evidence",
+    "root_cause", "recommended_action", "findings", "confidence"
+  ],
+  "additionalProperties": false,
   "properties": {
-    "diagnosis_id": { "type": "string" },
-    "agent": { "type": "string" },
-    "timestamp": { "type": "string" },
+    "diagnosis_id": {
+      "type": "string",
+      "pattern": "^perf-diag-\\d{8}-\\d{3}$",
+      "description": "Unique diagnosis identifier, format: perf-diag-YYYYMMDD-NNN"
+    },
+    "agent": {
+      "type": "string",
+      "const": "performance-agent"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
     "issue_category": {
       "type": "string",
       "enum": ["UNDER_PROVISIONING"]
     },
     "severity": {
       "type": "string",
-      "enum": ["HIGH", "MEDIUM", "LOW"]
+      "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
     },
     "target": {
       "type": "object",
-      "required": ["namespace", "workload_name", "container_name"],
+      "required": ["cluster", "namespace", "workload_kind", "workload_name", "container_name"],
+      "additionalProperties": false,
       "properties": {
         "cluster": { "type": "string" },
         "namespace": { "type": "string" },
@@ -27,33 +44,120 @@
     },
     "kruize_context": {
       "type": "object",
+      "required": ["experiment_name", "selector_label", "recommendation_model", "term", "resource_scope", "recommendation_timestamp"],
+      "additionalProperties": false,
       "properties": {
         "experiment_name": { "type": "string" },
+        "selector_label": { "type": "string" },
         "recommendation_model": { "type": "string" },
         "term": { "type": "string" },
-        "recommendation_timestamp": { "type": "string" }
+        "resource_scope": { "type": "string" },
+        "recommendation_timestamp": { "type": "string", "format": "date-time" }
       }
     },
     "resource_analysis": {
       "type": "object",
-      "required": ["current_config", "recommended_config"],
+      "required": ["current_config", "recommended_config", "delta_summary"],
+      "additionalProperties": false,
       "properties": {
-        "current_config": { "type": "object" },
-        "recommended_config": { "type": "object" },
-        "delta_summary": { "type": "object" }
+        "current_config": { "$ref": "#/$defs/resource_config" },
+        "recommended_config": { "$ref": "#/$defs/resource_config" },
+        "delta_summary": {
+          "type": "object",
+          "required": ["cpu_request_change", "cpu_limit_change", "memory_request_change", "memory_limit_change"],
+          "additionalProperties": false,
+          "properties": {
+            "cpu_request_change": { "type": "string" },
+            "cpu_limit_change": { "type": "string" },
+            "memory_request_change": { "type": "string" },
+            "memory_limit_change": { "type": "string" }
+          }
+        }
       }
     },
-    "evidence": { "type": "object" },
+    "evidence": {
+      "type": "object",
+      "required": ["kruize_jafra_metrics", "pod_logs_summary"],
+      "additionalProperties": false,
+      "properties": {
+        "kruize_jafra_metrics": {
+          "type": "object",
+          "properties": {
+            "cpu_throttling_percent": { "type": "number" },
+            "memory_rss_peak": { "type": "string" },
+            "memory_utilization_percent": { "type": "number" },
+            "gc_pause_time_ms_p99": { "type": "number" },
+            "jvm_heap_used_percent": { "type": "number" }
+          }
+        },
+        "pod_logs_summary": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Relevant log lines showing performance symptoms"
+        }
+      }
+    },
     "root_cause": {
       "type": "string",
-      "minLength": 20
+      "description": "Human-readable root cause summary"
     },
     "recommended_action": {
       "type": "object",
+      "required": ["action_type", "description", "patch_values"],
+      "additionalProperties": false,
       "properties": {
-        "action_type": { "type": "string" },
+        "action_type": {
+          "type": "string",
+          "enum": ["UPDATE_K8S_RESOURCES"]
+        },
         "description": { "type": "string" },
-        "patch_values": { "type": "object" }
+        "patch_values": {
+          "type": "object",
+          "required": ["resources.requests.cpu", "resources.limits.cpu", "resources.requests.memory", "resources.limits.memory"],
+          "additionalProperties": false,
+          "properties": {
+            "resources.requests.cpu": { "type": "string" },
+            "resources.limits.cpu": { "type": "string" },
+            "resources.requests.memory": { "type": "string" },
+            "resources.limits.memory": { "type": "string" }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["text", "evidence"],
+        "additionalProperties": false,
+        "properties": {
+          "text": { "type": "string" },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" },
+            "description": "Tool-call IDs supporting this finding, e.g. call#2"
+          }
+        }
+      }
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "$defs": {
+    "resource_config": {
+      "type": "object",
+      "required": ["cpu_request", "cpu_limit", "memory_request", "memory_limit"],
+      "additionalProperties": false,
+      "properties": {
+        "cpu_request": { "type": "string" },
+        "cpu_limit": { "type": "string" },
+        "memory_request": { "type": "string" },
+        "memory_limit": { "type": "string" }
       }
     }
   }

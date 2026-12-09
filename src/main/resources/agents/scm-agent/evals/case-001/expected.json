@@ -1,7 +1,14 @@
 {
-  "changes": "--- a/src/main/java/ai/causa/utils/CacheManager.java\n+++ b/src/main/java/ai/causa/utils/CacheManager.java\n@@ -15,6 +15,7 @@\n public class CacheManager {\n-    private final Map<String, byte[]> cache = new HashMap<>();\n+    private static final int MAX_CACHE_SIZE = 1000;\n+    private final Map<String, byte[]> cache = new LinkedHashMap<>(16, 0.75f, true) {\n+        protected boolean removeEldestEntry(Map.Entry eldest) { return size() > MAX_CACHE_SIZE; }\n+    };",
-  "reasoning": "The diagnosis identifies an OOMKilled event caused by unbounded cache growth in CacheManager.java. The HashMap grows without limit, consuming all available heap. The fix replaces it with a bounded LinkedHashMap that evicts the oldest entry when exceeding 1000 entries, preventing unbounded memory growth.",
-  "summary": "Add cache size limit to CacheManager to prevent OOM from unbounded growth",
-  "file_count": "1",
-  "files_changed": ["src/main/java/ai/causa/utils/CacheManager.java"]
+  "verdict": "VERIFIED",
+  "output": {
+    "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+    "status": "SUCCESS",
+    "tests_passed": "YES"
+  },
+  "pr_url_pattern": "^https://github\\.com/shekhar316/quarkus-perf-sample-app/pull/[0-9]+$",
+  "branch": "causa/fix-diag_WWLmOn66LLKEYdGQ",
+  "claims": [
+    "JDBC ResultSet/Statement objects are closed with try-with-resources in the data access code.",
+    "Raising the memory limit is assessed as mitigation only in the PR description, not applied."
+  ]
 }

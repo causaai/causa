@@ -1,31 +1,28 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScmAgentOutput",
   "type": "object",
-  "required": ["changes", "reasoning", "summary"],
+  "required": ["issue_url", "pr_url", "status", "tests_passed"],
+  "additionalProperties": false,
   "properties": {
-    "changes": {
+    "issue_url": {
       "type": "string",
-      "minLength": 1,
-      "description": "Proposed code or configuration changes as a unified diff"
+      "description": "The issue that was processed (the input issue_url)."
     },
-    "reasoning": {
+    "pr_url": {
+      "type": ["string", "null"],
+      "description": "URL of the pull request created (or the existing one found when retry = 0); null when there is none.",
+      "pattern": "^https://github\\.com/[^/]+/[^/]+/pull/[0-9]+$"
+    },
+    "status": {
       "type": "string",
-      "minLength": 20,
-      "description": "Explanation of how the changes address the diagnosed issue"
+      "enum": ["SUCCESS", "FAILED"],
+      "description": "SUCCESS when a PR was created (regardless of tests), an existing PR was found (retry = 0), or the fix was committed with create_pr = false. FAILED otherwise."
     },
-    "summary": {
+    "tests_passed": {
       "type": "string",
-      "minLength": 10,
-      "description": "One-line summary of the proposed changes"
-    },
-    "file_count": {
-      "type": "string",
-      "description": "Number of files changed"
-    },
-    "files_changed": {
-      "type": "array",
-      "items": { "type": "string" },
-      "description": "List of file paths that were modified"
+      "enum": ["YES", "NO", "NA"],
+      "description": "GitHub Actions result for the PR: YES = all runs succeeded, NO = a run failed, NA = no workflows in the repo or no CI result available."
     }
   }
 }

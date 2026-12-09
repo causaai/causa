@@ -1,9 +1,0 @@
-[
-  {
-    "content": "{\"changes\":\"--- a/src/main/java/ai/causa/utils/CacheManager.java\\n+++ b/src/main/java/ai/causa/utils/CacheManager.java\\n@@ -15,6 +15,7 @@\\n public class CacheManager {\\n-    private final Map<String, byte[]> cache = new HashMap<>();\\n+    private static final int MAX_CACHE_SIZE = 1000;\\n+    private final Map<String, byte[]> cache = new LinkedHashMap<>(16, 0.75f, true) {\\n+        protected boolean removeEldestEntry(Map.Entry eldest) { return size() > MAX_CACHE_SIZE; }\\n+    };\",\"reasoning\":\"The diagnosis identifies an OOMKilled event caused by unbounded cache growth in CacheManager.java. The fix replaces the unbounded HashMap with a bounded LinkedHashMap.\",\"summary\":\"Add cache size limit to CacheManager to prevent OOM\",\"file_count\":\"1\",\"files_changed\":[\"src/main/java/ai/causa/utils/CacheManager.java\"]}",
-    "tool_requests": [
-      { "id": "call-1", "name": "github__get_issue", "arguments": "{\"owner\":\"causaai\",\"repo\":\"chaos-lab\",\"issue_number\":42}" },
-      { "id": "call-2", "name": "github__get_file_contents", "arguments": "{\"owner\":\"causaai\",\"repo\":\"chaos-lab\",\"path\":\"src/main/java/ai/causa/utils/CacheManager.java\"}" }
-    ]
-  }
-]

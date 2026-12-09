@@ -1,0 +1,20 @@
+# DEMO_2: polled on a timer. The performance agent reports config optimizations, if any; when it has none the
+# run ends as NO_ACTION. Otherwise the orchestrator raises the GitHub issue and scm opens a config PR.
+name: DEMO_2
+steps:
+  - agent: performance
+    operation: run
+    continueWhen: optimizations_found
+    onSuccess: next
+    onFailure: abort
+  - action: create_github_issue
+    requires: [performance_diagnosis_json]
+    onSuccess: next
+    onFailure: abort
+  - agent: scm
+    operation: run
+    requires: [github_issue_ref, performance_diagnosis_json]
+    parameters:
+      changeKind: CONFIG
+    onSuccess: complete
+    onFailure: abort
