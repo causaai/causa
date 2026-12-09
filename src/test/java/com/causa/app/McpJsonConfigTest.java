@@ -48,6 +48,24 @@ class McpJsonConfigTest {
     }
 
     @Test
+    void headersAreOptionalAndSubstitutedFromTheEnvironment() {
+        assertTrue(parseOne("{\"mcpServers\":{\"hello\":{\"url\":\"http://x/mcp\"}}}", NO_ENV).headers().isEmpty());
+        String json = "{\"mcpServers\":{\"hello\":{\"url\":\"http://x/mcp\","
+                + "\"headers\":{\"Authorization\":\"Bearer ${TOKEN}\",\"X-MCP-Toolsets\":\"repos,issues\"}}}}";
+        Map<String, String> headers = parseOne(json, Map.of("TOKEN", "abc")::get).headers();
+        assertEquals(Map.of("Authorization", "Bearer abc", "X-MCP-Toolsets", "repos,issues"), headers);
+        assertThrows(SpecException.class, () -> parseOne(json, NO_ENV));
+    }
+
+    @Test
+    void rejectsMalformedHeaders() {
+        assertThrows(SpecException.class,
+                () -> parseOne("{\"mcpServers\":{\"hello\":{\"url\":\"http://x/mcp\",\"headers\":[\"a\"]}}}", NO_ENV));
+        assertThrows(SpecException.class,
+                () -> parseOne("{\"mcpServers\":{\"hello\":{\"url\":\"http://x/mcp\",\"headers\":{\"A\":1}}}}", NO_ENV));
+    }
+
+    @Test
     void rejectsStdioServersAndMissingUrl() {
         assertThrows(SpecException.class, () -> parseOne("{\"mcpServers\":{\"hello\":{\"command\":\"x\"}}}", NO_ENV));
         assertThrows(SpecException.class, () -> parseOne("{\"mcpServers\":{\"hello\":{}}}", NO_ENV));

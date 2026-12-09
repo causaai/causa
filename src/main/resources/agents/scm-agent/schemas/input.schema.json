@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScmAgentInput",
+  "type": "object",
+  "required": ["repository_url", "issue_url"],
+  "additionalProperties": false,
+  "properties": {
+    "repository_url": {
+      "type": "string",
+      "description": "Repository to fix, e.g. https://github.com/owner/repo.git",
+      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?(\\.git)?/?$"
+    },
+    "issue_url": {
+      "type": "string",
+      "description": "GitHub issue describing the problem / RCA, e.g. https://github.com/owner/repo/issues/1",
+      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+$"
+    },
+    "base_branch": {
+      "type": "string",
+      "description": "Branch to fork the fix branch from and to target with the PR.",
+      "minLength": 1,
+      "default": "main"
+    },
+    "create_pr": {
+      "type": "boolean",
+      "description": "true: branch + commit + PR + CI check + issue comment. false: stop after committing to the fix branch.",
+      "default": true
+    },
+    "retry": {
+      "type": "integer",
+      "enum": [0, 1],
+      "description": "0: first check for an existing open PR for this issue and stop if there is one. 1: always create a new branch and PR.",
+      "default": 0
+    },
+    "ci_max_polls": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15,
+      "description": "How many times to check GitHub Actions for the PR before reporting PENDING. 0 skips the CI check.",
+      "default": 6
+    }
+  }
+}

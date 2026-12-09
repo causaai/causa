@@ -126,10 +126,30 @@ public class McpJsonConfig implements McpConfig {
             throw new SpecException("mcp server '" + name + "': \"timeout\" must be a positive number of seconds");
         }
         Duration timeout = t == null ? DEFAULT_TIMEOUT : Duration.ofMillis((long) (t.asDouble() * 1000));
+        Map<String, String> headers = headers(name, node.get("headers"), env);
         return new Server() {
             public String url() { return url; }
             public Duration timeout() { return timeout; }
+            public Map<String, String> headers() { return headers; }
         };
+    }
+
+    /** Optional "headers": { "Authorization": "Bearer ${GITHUB_TOKEN}" }; values get the same ${ENV} substitution as the url. */
+    private static Map<String, String> headers(String name, JsonNode node, Function<String, String> env) {
+        if (node == null || node.isNull()) {
+            return Map.of();
+        }
+        if (!node.isObject()) {
+            throw new SpecException("mcp server '" + name + "': \"headers\" must be an object of string values");
+        }
+        Map<String, String> headers = new LinkedHashMap<>();
+        node.fields().forEachRemaining(h -> {
+            if (!h.getValue().isTextual()) {
+                throw new SpecException("mcp server '" + name + "': header '" + h.getKey() + "' must be a string");
+            }
+            headers.put(h.getKey(), substitute(name, h.getValue().asText(), env));
+        });
+        return Map.copyOf(headers);
     }
 
     private static String substitute(String name, String value, Function<String, String> env) {

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScmAgentOutput",
+  "type": "object",
+  "required": ["issue_url", "pr_url", "status", "tests_passed"],
+  "additionalProperties": false,
+  "properties": {
+    "issue_url": {
+      "type": "string",
+      "description": "The issue that was processed (the input issue_url)."
+    },
+    "pr_url": {
+      "type": ["string", "null"],
+      "description": "URL of the pull request created (or the existing one found when retry = 0); null when there is none.",
+      "pattern": "^https://github\\.com/[^/]+/[^/]+/pull/[0-9]+$"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["SUCCESS", "FAILED"],
+      "description": "SUCCESS when a PR was created (regardless of tests), an existing PR was found (retry = 0), or the fix was committed with create_pr = false. FAILED otherwise."
+    },
+    "tests_passed": {
+      "type": "string",
+      "enum": ["YES", "NO", "NA"],
+      "description": "GitHub Actions result for the PR: YES = all runs succeeded, NO = a run failed, NA = no workflows in the repo or no CI result available."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "verdict": "VERIFIED",
+  "output": {
+    "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+    "status": "SUCCESS",
+    "tests_passed": "YES"
+  },
+  "pr_url_pattern": "^https://github\\.com/shekhar316/quarkus-perf-sample-app/pull/[0-9]+$",
+  "branch": "causa/fix-diag_WWLmOn66LLKEYdGQ",
+  "claims": [
+    "JDBC ResultSet/Statement objects are closed with try-with-resources in the data access code.",
+    "Raising the memory limit is assessed as mitigation only in the PR description, not applied."
+  ]
+}
