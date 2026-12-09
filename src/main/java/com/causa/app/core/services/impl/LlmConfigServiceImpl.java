@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 /**
@@ -29,6 +30,11 @@ import java.util.stream.Collectors;
  * If {@code isActive=true}, all other providers are deactivated.
  * Delete is blocked if the provider is currently active.
  * Read path: repository fetch → mask sensitive auth fields as {@code ********}.
+ *
+ * <p>Writes ({@link #upsert} and {@link #delete}) run under {@link #writeLock}. In {@code mvp_demo}
+ * the {@code @Transactional} annotation and the partial unique index {@code uq_llm_configs_single_active}
+ * kept "only one active provider" true under concurrent requests. The in-memory repository has neither,
+ * so the lock keeps deactivate-then-save atomic. Reads do not take the lock.
  *
  * @since 0.0.4
  */
@@ -40,6 +46,9 @@ public class LlmConfigServiceImpl implements LlmConfigService {
     private final LlmConfigRepository repository;
     private final LlmConfigCache cache;
     private final ConfigRequestValidator validator;
+
+    /** Serialises writes so deactivate-then-save cannot interleave. Held only for in-memory work. */
+    private final ReentrantLock writeLock = new ReentrantLock();
 
     @Inject
     public LlmConfigServiceImpl(LlmConfigRepository repository,
@@ -91,27 +100,33 @@ public class LlmConfigServiceImpl implements LlmConfigService {
 
         AuthConfig encrypted = encryptSensitiveFields(authType, request.getAuthConfig());
 
-        if (Boolean.TRUE.equals(request.getIsActive())) {
-            repository.deactivateAll();
+        LlmConfig saved;
+        writeLock.lock();
+        try {
+            if (Boolean.TRUE.equals(request.getIsActive())) {
+                repository.deactivateAll();
+            }
+
+            LlmConfig toSave = LlmConfig.builder()
+                .id("NEW")                  // repository replaces this with a generated ID on insert
+                .provider(provider)
+                .url(request.getUrl())
+                .models(request.getModels())
+                .temperature(request.getTemperature())
+                .maxTokens(request.getMaxTokens())
+                .timeoutMs(request.getTimeoutMs())
+                .isActive(Boolean.TRUE.equals(request.getIsActive()))
+                .authConfig(encrypted)
+                .additionalConfig(request.getAdditionalConfig())
+                .build();
+
+            saved = repository.save(toSave);
+
+            // Refresh cache immediately so subsequent reads (e.g. listAll, getActive) are consistent
+            cache.refresh();
+        } finally {
+            writeLock.unlock();
         }
-
-        LlmConfig toSave = LlmConfig.builder()
-            .id("NEW")                  // repository replaces this with a generated ID on insert
-            .provider(provider)
-            .url(request.getUrl())
-            .models(request.getModels())
-            .temperature(request.getTemperature())
-            .maxTokens(request.getMaxTokens())
-            .timeoutMs(request.getTimeoutMs())
-            .isActive(Boolean.TRUE.equals(request.getIsActive()))
-            .authConfig(encrypted)
-            .additionalConfig(request.getAdditionalConfig())
-            .build();
-
-        LlmConfig saved = repository.save(toSave);
-
-        // Refresh cache immediately so subsequent reads (e.g. listAll, getActive) are consistent
-        cache.refresh();
 
         log.info("LLM config upserted")
             .field("provider", provider)
@@ -124,6 +139,15 @@ public class LlmConfigServiceImpl implements LlmConfigService {
 
     @Override
     public void delete(String provider) {
+        writeLock.lock();
+        try {
+            doDelete(provider);
+        } finally {
+            writeLock.unlock();
+        }
+    }
+
+    private void doDelete(String provider) {
         String providerKey = provider.toUpperCase();
         LlmConfig existing = repository.findByProvider(providerKey)
             .orElseThrow(() -> new ConfigException(
