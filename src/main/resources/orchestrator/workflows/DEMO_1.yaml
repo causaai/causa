@@ -1,0 +1,18 @@
+# DEMO_1: an alert triggers diagnosis; the orchestrator raises the GitHub issue; scm opens a code PR.
+name: DEMO_1
+steps:
+  - agent: diagnosis
+    operation: run
+    onSuccess: next
+    onFailure: abort
+  - action: create_github_issue
+    requires: [diagnosis_json]
+    onSuccess: next
+    onFailure: abort
+  - agent: scm
+    operation: run
+    requires: [github_issue_ref, diagnosis_json]
+    parameters:
+      changeKind: CODE
+    onSuccess: complete
+    onFailure: abort
