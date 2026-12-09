@@ -8,9 +8,9 @@ the GitHub MCP server: no shell and no clone. Claude reads the repo through MCP,
 |---|---|---|
 | P1 | Read the issue, extract `diag_id`, root cause, suggested fixes; non-actionable issue → `FAILED` | none |
 | P2 | `retry=0`: an open PR for this issue already exists → `SUCCESS` with that `pr_url` | none |
-| P3–P4 | Map the repo (listings, ≤8 file reads), verify the RCA in code, judge each suggested fix; no fix found → `FAILED` | none |
+| P3–P4 | Map the repo incl. config and manifests (≤20 reads); trace every observed signal to code (the RCA is a lead, not the truth); no explanation found → `FAILED` | none |
 | P5 | Create `causa/fix-<diag_id>` from `base_branch` (`-r2`, `-r3`… if it exists) | branch |
-| P6 | Re-read and commit the full new file content via `push_files` (`create_pr=false` stops here → `SUCCESS`, `pr_url: null`) | commit |
+| P6 | Commit 1 = permanent fix, commit 2 = in-repo temporary mitigations (e.g. manifest resources); every change carries a `Causa fix / Causa temporary mitigation (<diag_id>)` comment explaining why (`create_pr=false` stops here → `SUCCESS`, `pr_url: null`) | commits |
 | P7 | Open the PR (`Fixes #n`, root cause, changes, assessment of suggestions) → `SUCCESS` regardless of tests | PR |
 | P8 | Poll GitHub Actions up to `ci_max_polls` times → `tests_passed` `YES` / `NO` / `NA` | none |
 | P9 | If `tests_passed` is `YES`: comment on the issue with the PR link | comment |

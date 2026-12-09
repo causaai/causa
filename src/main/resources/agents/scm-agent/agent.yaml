@@ -4,8 +4,8 @@
 # (${GITHUB_TOKEN}). This file holds no secrets.
 apiVersion: causa/v1
 id: scm-agent
-version: 1.0.0
-description: Validates a GitHub issue, locates the real fix in the repository, commits it on a diag-named branch, opens a PR, checks CI and reports back.
+version: 1.2.0
+description: Treats a GitHub issue / RCA as a lead, verifies the real cause in the code, commits permanent and temporary fixes (with explanatory comments) on a diag-named branch, opens a PR, checks CI and reports back.
 
 capabilities: [scm-fix, pull-request]
 trigger: { type: manual }
@@ -14,7 +14,7 @@ llm:
   provider: vertex
   model: claude-sonnet-4-6
   temperature: 0.1
-  max_tool_iterations: 40             # model turns that request tools (one turn may request several calls)
+  max_tool_iterations: 60             # model turns that request tools (one turn may request several calls)
 
 prompts:
   system: prompts/system.md
@@ -56,7 +56,8 @@ mcp:
 
 permissions: { network: [], filesystem: none, write: true }
 # max_result_bytes must fit the largest file the agent reads (an RCA issue body alone is ~25 KB).
-limits: { timeout: 900s, max_tool_calls: 60, max_result_bytes: 60000, max_tokens: 16000 }
+# Exploration budget is 20 reads; max_tokens must fit a push_files call carrying several complete files.
+limits: { timeout: 900s, max_tool_calls: 90, max_result_bytes: 60000, max_tokens: 32000 }
 
 input:
   schema: schemas/input.schema.json

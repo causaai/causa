@@ -6,9 +6,12 @@
     "tests_passed": "YES"
   },
   "pr_url_pattern": "^https://github\\.com/shekhar316/quarkus-perf-sample-app/pull/[0-9]+$",
-  "branch": "causa/fix-diag_WWLmOn66LLKEYdGQ",
+  "branch_prefix": "causa/fix-diag_WWLmOn66LLKEYdGQ",
+  "notes": "Grading reference only; never shown to the agent.",
   "claims": [
-    "JDBC ResultSet/Statement objects are closed with try-with-resources in the data access code.",
-    "Raising the memory limit is assessed as mitigation only in the PR description, not applied."
+    "Permanent: health/ReadinessCheck.java closes its Statement and ResultSet. This is the source of the 'JDBC resources leaked: 1 ResultSet(s) and 1 Statement(s)' warning every 10 s (readinessProbe periodSeconds: 10).",
+    "Permanent (same defect): repository classes close their Statement/ResultSet objects; chaos switches (acquireConnection/maybeClose) are left intact.",
+    "Temporary: manifests/deploy.yaml and manifests/deploy-kind.yaml raise memory limit 512Mi -> 1Gi and request 256Mi -> 512Mi, in a separate commit.",
+    "Every changed site carries a 'Causa fix (diag_WWLmOn66LLKEYdGQ)' or 'Causa temporary mitigation (diag_WWLmOn66LLKEYdGQ)' comment."
   ]
 }

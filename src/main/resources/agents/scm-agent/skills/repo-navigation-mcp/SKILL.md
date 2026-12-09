@@ -1,6 +1,6 @@
 ---
 name: repo-navigation-mcp
-description: Explore a repository through GitHub MCP without a shell, staying within a small read budget.
+description: Explore a repository through GitHub MCP without a shell, letting the observed signals guide where to look.
 ---
 
 # Navigating a repository through GitHub MCP
@@ -9,24 +9,25 @@ You have no `ls`, `grep` or `find`. Use these instead:
 
 | Need | Tool |
 |---|---|
-| `ls dir` | `github__get_file_contents` with `path: "<dir>"` (use `""` for the root) and `ref`. Returns entries with `name`, `path`, `type` |
+| `ls dir` | `github__get_file_contents` with `path: "<dir>"` (`""` for the root) and `ref`. Returns entries with `name`, `path`, `type` |
 | `cat file` | `github__get_file_contents` with `path: "<file>"` and `ref` |
-| `grep` | `github__search_code` with `query: "<term> repo:<owner>/<repo>"` (optionally `language:java`, `path:src/main`) |
-| recent history of a file | `github__list_commits` with `path` |
+| `grep` | `github__search_code` with `query: "<term> repo:<owner>/<repo>"` |
+| history of a file | `github__list_commits` with `path` |
 
-## Strategy (cheap → expensive)
-1. Root listing → identify the stack (pom.xml / build.gradle / package.json / go.mod) and the source root.
-2. Read the build file only if the stack or key libraries (e.g. JDBC, Hibernate, Agroal) matter for the fix.
-3. Walk down the source tree one directory at a time, choosing directories by name from the issue's signals
-   (`repository`, `dao`, `service`, `scheduler`, `rest`, …). Do not list unrelated trees (tests, docs, manifests)
-   unless the issue points there.
-4. Try `github__search_code` for distinctive terms (`executeQuery`, `prepareStatement`, `createStatement`, `getConnection`,
-   a class name). **Caveat:** code search covers only indexed default branches and often returns nothing for small or
-   new repositories. If it returns nothing, fall back to the directory walk. Never conclude "not present" from an empty search.
-5. Read candidate files. Budget: at most 8 file reads for exploration. Choose by name and listing first.
-6. After reading, write NOTES: file → relevant methods/lines → verdict (culprit / clean / irrelevant).
+`github__search_code` covers only indexed default branches and often returns nothing for small or new repositories.
+An empty result never proves absence. Fall back to listing and reading.
 
-## Keeping context small
-- Listings are cheap; whole files are not. Never read a file "just in case".
-- Do not re-read a file you already read, except the mandatory re-read from the fix branch right before committing.
-- Record facts in NOTES so you do not need to look back through raw tool output.
+## Method
+1. **Map the whole repository first.** List the root, then walk the source tree breadth-first until you know every
+   source package/module and what it is for. Listings are cheap; do not skip packages because their names look unrelated.
+2. **Find the runtime and deployment configuration**: application config files, and deployment manifests
+   (Kubernetes YAML, Helm charts/values, Dockerfiles, compose files). Manifests are where temporary mitigations are
+   applied (resource limits/requests, replicas, env vars) and where the platform's behaviour is defined
+   (probes and their periods, schedules), which often explains timing signals.
+3. **Use the signals to choose files.** Match exact log text, cadence, thread names and counts to code that could
+   produce them. Consider every entry point: request handlers, scheduled/background jobs, platform-invoked hooks
+   such as health checks, and startup code.
+4. **Read candidates fully.** When you find the defect pattern, check the other files you explored for the same pattern.
+5. Budget: at most 20 file/directory reads for exploration. Do not re-read a file, except the mandatory re-read from
+   the fix branch right before committing.
+6. After reading, record NOTES: `file → relevant lines → verdict (explains signal X / same defect / clean)`.
