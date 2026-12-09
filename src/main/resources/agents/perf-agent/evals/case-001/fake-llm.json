@@ -1,0 +1,9 @@
+[
+  {
+    "content": "{\"diagnosis_id\":\"perf-diag-20261209-001\",\"agent\":\"performance-agent\",\"timestamp\":\"2026-12-09T10:15:00Z\",\"issue_category\":\"UNDER_PROVISIONING\",\"severity\":\"HIGH\",\"target\":{\"cluster\":\"chaos-lab\",\"namespace\":\"quarkus-bench\",\"workload_kind\":\"Deployment\",\"workload_name\":\"quarkus-perf-app\",\"container_name\":\"quarkus-perf-container\"},\"kruize_context\":{\"experiment_name\":\"quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container\",\"recommendation_model\":\"stability\",\"term\":\"flex\",\"recommendation_timestamp\":\"2026-12-09T10:00:00Z\"},\"resource_analysis\":{\"current_config\":{\"cpu_request\":\"250m\",\"memory_request\":\"256Mi\"},\"recommended_config\":{\"cpu_request\":\"600m\",\"memory_request\":\"512Mi\"}},\"evidence\":{\"kruize_jafra_metrics\":{\"cpu_throttling_percent\":42.8,\"memory_rss_peak\":\"498Mi\"}},\"root_cause\":\"Container quarkus-perf-container is severely under-provisioned on both CPU and Memory under load. CPU throttling reached 42.8% and RSS memory peaked at 498Mi against a 512Mi limit.\",\"recommended_action\":{\"action_type\":\"UPDATE_K8S_RESOURCES\",\"description\":\"Update container CPU and Memory requests/limits.\",\"patch_values\":{\"resources.requests.cpu\":\"600m\",\"resources.requests.memory\":\"512Mi\"}}}",
+    "tool_requests": [
+      { "id": "call-1", "name": "kruize__get_recommendations", "arguments": "{\"namespace\":\"quarkus-bench\",\"container\":\"quarkus-perf-container\"}" },
+      { "id": "call-2", "name": "kubernetes__get_pod", "arguments": "{\"namespace\":\"quarkus-bench\",\"name\":\"quarkus-perf-app\"}" }
+    ]
+  }
+]

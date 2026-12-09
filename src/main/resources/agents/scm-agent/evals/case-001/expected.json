@@ -1,0 +1,7 @@
+{
+  "changes": "--- a/src/main/java/ai/causa/utils/CacheManager.java\n+++ b/src/main/java/ai/causa/utils/CacheManager.java\n@@ -15,6 +15,7 @@\n public class CacheManager {\n-    private final Map<String, byte[]> cache = new HashMap<>();\n+    private static final int MAX_CACHE_SIZE = 1000;\n+    private final Map<String, byte[]> cache = new LinkedHashMap<>(16, 0.75f, true) {\n+        protected boolean removeEldestEntry(Map.Entry eldest) { return size() > MAX_CACHE_SIZE; }\n+    };",
+  "reasoning": "The diagnosis identifies an OOMKilled event caused by unbounded cache growth in CacheManager.java. The HashMap grows without limit, consuming all available heap. The fix replaces it with a bounded LinkedHashMap that evicts the oldest entry when exceeding 1000 entries, preventing unbounded memory growth.",
+  "summary": "Add cache size limit to CacheManager to prevent OOM from unbounded growth",
+  "file_count": "1",
+  "files_changed": ["src/main/java/ai/causa/utils/CacheManager.java"]
+}

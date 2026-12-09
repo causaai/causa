@@ -1,0 +1,16 @@
+[
+  {
+    "server": "kruize",
+    "tool": "get_recommendations",
+    "arguments": "{\"namespace\":\"quarkus-bench\",\"container\":\"quarkus-perf-container\"}",
+    "outcome": "executed",
+    "result": "{\"current\":{\"cpu_request\":\"250m\",\"memory_request\":\"256Mi\"},\"recommended\":{\"cpu_request\":\"600m\",\"memory_request\":\"512Mi\"},\"observed_max\":{\"memory\":\"498Mi\",\"cpu\":\"480m\"}}"
+  },
+  {
+    "server": "kubernetes",
+    "tool": "get_pod",
+    "arguments": "{\"namespace\":\"quarkus-bench\",\"name\":\"quarkus-perf-app\"}",
+    "outcome": "executed",
+    "result": "{\"status\":{\"phase\":\"Running\",\"containerStatuses\":[{\"name\":\"quarkus-perf-container\",\"ready\":true,\"restartCount\":0}]},\"spec\":{\"containers\":[{\"resources\":{\"requests\":{\"memory\":\"256Mi\",\"cpu\":\"250m\"},\"limits\":{\"memory\":\"512Mi\",\"cpu\":\"500m\"}}}]}}"
+  }
+]

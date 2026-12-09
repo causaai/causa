@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["changes", "reasoning", "summary"],
+  "properties": {
+    "changes": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Proposed code or configuration changes as a unified diff"
+    },
+    "reasoning": {
+      "type": "string",
+      "minLength": 20,
+      "description": "Explanation of how the changes address the diagnosed issue"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 10,
+      "description": "One-line summary of the proposed changes"
+    },
+    "file_count": {
+      "type": "string",
+      "description": "Number of files changed"
+    },
+    "files_changed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "List of file paths that were modified"
+    }
+  }
+}

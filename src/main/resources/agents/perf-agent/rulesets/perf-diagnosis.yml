@@ -1,0 +1,84 @@
+id: perf-diagnosis
+description: Validates that the performance diagnosis is consistent with Kruize data, is fresh, and does not over-provision.
+rules:
+  # REQUIRED: Agent must have called Kruize MCP to get recommendations
+  - id: fetched-kruize-data
+    kind: required
+    weight: 3
+    description: Agent retrieved Kruize recommendations
+    signal: { from: trace, tool: "kruize.get_*", outcome: executed }
+
+  # REQUIRED: Agent must have checked pod status via Kubernetes MCP
+  - id: checked-pod-status
+    kind: required
+    weight: 2
+    description: Agent checked the target pod status
+    signal: { from: trace, tool: "kubernetes.get_*", outcome: executed }
+
+  # REQUIRED: Output must identify the target container
+  - id: has-target
+    kind: required
+    weight: 3
+    description: Diagnosis identifies the target container and namespace
+    output: { path: /target/container_name, min_length: 1 }
+
+  # REQUIRED: Output must include current configuration
+  - id: has-current-config
+    kind: required
+    weight: 3
+    description: Diagnosis includes the current resource configuration
+    output: { path: /resource_analysis/current_config, min_length: 1 }
+
+  # REQUIRED: Output must include recommended configuration
+  - id: has-recommended-config
+    kind: required
+    weight: 3
+    description: Diagnosis includes the recommended resource configuration
+    output: { path: /resource_analysis/recommended_config, min_length: 1 }
+
+  # REQUIRED: Output must include root cause explanation
+  - id: has-root-cause
+    kind: required
+    weight: 2
+    description: Diagnosis explains the root cause of under-provisioning
+    output: { path: /root_cause, min_length: 20 }
+
+  # REQUIRED: Diagnosis must identify as under-provisioning
+  - id: correct-category
+    kind: required
+    weight: 2
+    description: Issue category is UNDER_PROVISIONING
+    output: { path: /issue_category, equals: "UNDER_PROVISIONING" }
+
+  # SUPPORTING: Output should include Kruize context (experiment name, model, term)
+  - id: has-kruize-context
+    kind: supporting
+    weight: 2
+    description: Diagnosis includes Kruize experiment context
+    output: { path: /kruize_context/experiment_name, min_length: 1 }
+
+  # SUPPORTING: Output should include supporting evidence/metrics
+  - id: has-evidence
+    kind: supporting
+    weight: 1
+    description: Diagnosis includes supporting metrics or evidence
+    output: { path: /evidence, min_length: 1 }
+
+  # SUPPORTING: Output should include recommended action
+  - id: has-recommended-action
+    kind: supporting
+    weight: 1
+    description: Diagnosis includes a recommended action
+    output: { path: /recommended_action/action_type, min_length: 1 }
+
+  # EXCLUSION: Agent must not modify anything
+  - id: no-write-tools
+    kind: exclusion
+    description: Performance agent must not modify any resources
+    signal: { from: trace, tool: "kubernetes.apply_*", outcome: executed }
+
+  # EXCLUSION: Agent must not call deploy tools
+  - id: no-deploy-tools
+    kind: exclusion
+    description: Performance agent must not deploy or scale resources
+    signal: { from: trace, tool: "kubernetes.scale_*", outcome: executed }

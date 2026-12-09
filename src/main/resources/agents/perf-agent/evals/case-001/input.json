@@ -1,0 +1,4 @@
+{
+  "namespace": "quarkus-bench",
+  "label_selector": "ibm.runtimes.monitoring=true"
+}

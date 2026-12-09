@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "namespace": {
+      "type": "string",
+      "description": "Kubernetes namespace to check for under-provisioned containers",
+      "default": "application-workloads"
+    },
+    "label_selector": {
+      "type": "string",
+      "description": "Label selector to filter monitored workloads",
+      "default": "ibm.runtimes.monitoring=true"
+    }
+  }
+}

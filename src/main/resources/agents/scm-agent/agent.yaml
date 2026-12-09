@@ -1,0 +1,44 @@
+apiVersion: causa/v1
+id: scm-agent
+version: 1.0.0
+description: Reads a diagnosis from a GitHub issue, analyzes source/config, and proposes a fix as a PR.
+
+capabilities: [code-fix, config-fix]
+trigger: { type: manual }
+
+llm:
+  provider: vertex
+  model: claude-sonnet-4-6
+  temperature: 0.1
+  max_tool_iterations: 10
+
+prompts:
+  system: prompts/system.md
+  task:   prompts/task.md
+
+skills: []
+
+mcp:
+  servers: [github]
+  allow_tools: ["github.get_*", "github.list_*", "github.read_*", "github.search_*", "github.create_pull_request", "github.create_branch", "github.push_files"]
+  deny_tools:  ["*delete*", "*exec*", "*apply*", "github.merge_*"]
+
+permissions: { network: [], filesystem: none, write: false }
+limits: { timeout: 180s, max_tool_calls: 25, max_result_bytes: 50000, max_tokens: 20000 }
+
+input:
+  schema: schemas/input.schema.json
+
+output:
+  schema: schemas/output.schema.json
+
+validation:
+  evidence_source: trace
+  rulesets:
+    code-fix: rulesets/code-fix.yml
+    config-fix: rulesets/config-fix.yml
+  aggregation: RULE_BASED_PRIORITY
+  thresholds: { supported: 0.7, partial: 0.4 }
+  gate: { on_unsupported: block, on_partial: draft, on_contradicted: block, on_inconclusive: draft }
+
+evals: evals/

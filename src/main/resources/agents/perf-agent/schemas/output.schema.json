@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["issue_category", "target", "resource_analysis", "root_cause"],
+  "properties": {
+    "diagnosis_id": { "type": "string" },
+    "agent": { "type": "string" },
+    "timestamp": { "type": "string" },
+    "issue_category": {
+      "type": "string",
+      "enum": ["UNDER_PROVISIONING"]
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["HIGH", "MEDIUM", "LOW"]
+    },
+    "target": {
+      "type": "object",
+      "required": ["namespace", "workload_name", "container_name"],
+      "properties": {
+        "cluster": { "type": "string" },
+        "namespace": { "type": "string" },
+        "workload_kind": { "type": "string" },
+        "workload_name": { "type": "string" },
+        "container_name": { "type": "string" }
+      }
+    },
+    "kruize_context": {
+      "type": "object",
+      "properties": {
+        "experiment_name": { "type": "string" },
+        "recommendation_model": { "type": "string" },
+        "term": { "type": "string" },
+        "recommendation_timestamp": { "type": "string" }
+      }
+    },
+    "resource_analysis": {
+      "type": "object",
+      "required": ["current_config", "recommended_config"],
+      "properties": {
+        "current_config": { "type": "object" },
+        "recommended_config": { "type": "object" },
+        "delta_summary": { "type": "object" }
+      }
+    },
+    "evidence": { "type": "object" },
+    "root_cause": {
+      "type": "string",
+      "minLength": 20
+    },
+    "recommended_action": {
+      "type": "object",
+      "properties": {
+        "action_type": { "type": "string" },
+        "description": { "type": "string" },
+        "patch_values": { "type": "object" }
+      }
+    }
+  }
+}

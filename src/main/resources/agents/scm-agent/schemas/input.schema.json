@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["issue_url", "repo_url", "change_type"],
+  "properties": {
+    "issue_url": {
+      "type": "string",
+      "description": "GitHub issue URL containing the diagnosis or performance report"
+    },
+    "repo_url": {
+      "type": "string",
+      "description": "GitHub repository URL for the application source code"
+    },
+    "change_type": {
+      "type": "string",
+      "enum": ["code", "config"],
+      "description": "Whether to generate code changes or configuration changes"
+    }
+  }
+}

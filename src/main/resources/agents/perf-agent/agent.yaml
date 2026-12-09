@@ -1,0 +1,43 @@
+apiVersion: causa/v1
+id: perf-agent
+version: 1.0.0
+description: Retrieves Kruize recommendations, analyzes performance data, and generates a performance diagnosis.
+
+capabilities: [performance-diagnosis]
+trigger: { type: schedule }
+
+llm:
+  provider: vertex
+  model: claude-sonnet-4-6
+  temperature: 0.1
+  max_tool_iterations: 10
+
+prompts:
+  system: prompts/system.md
+  task:   prompts/task.md
+
+skills: []
+
+mcp:
+  servers: [kruize, kubernetes]
+  allow_tools: ["kruize.get_*", "kruize.list_*", "kubernetes.get_*", "kubernetes.list_*"]
+  deny_tools:  ["*delete*", "*exec*", "*apply*", "*update*"]
+
+permissions: { network: [], filesystem: none, write: false }
+limits: { timeout: 120s, max_tool_calls: 15, max_result_bytes: 30000, max_tokens: 15000 }
+
+input:
+  schema: schemas/input.schema.json
+
+output:
+  schema: schemas/output.schema.json
+
+validation:
+  evidence_source: trace
+  rulesets:
+    perf-diagnosis: rulesets/perf-diagnosis.yml
+  aggregation: RULE_BASED_PRIORITY
+  thresholds: { supported: 0.7, partial: 0.4 }
+  gate: { on_unsupported: block, on_partial: draft, on_contradicted: block, on_inconclusive: draft }
+
+evals: evals/
