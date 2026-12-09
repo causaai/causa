@@ -77,17 +77,65 @@
     },
     "evidence": {
       "type": "object",
-      "required": ["kruize_jafra_metrics", "pod_logs_summary"],
+      "required": ["kruize_notifications", "pod_logs_summary"],
       "additionalProperties": false,
       "properties": {
-        "kruize_jafra_metrics": {
+        "kruize_notifications": {
+          "type": "array",
+          "description": "Kruize notifications that flag the resources as under-provisioned",
+          "items": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "kruize_metrics": {
           "type": "object",
+          "description": "Usage metrics from the Kruize short-term plots. Leave out when Kruize returned no plots.",
+          "additionalProperties": false,
           "properties": {
-            "cpu_throttling_percent": { "type": "number" },
-            "memory_rss_peak": { "type": "string" },
-            "memory_utilization_percent": { "type": "number" },
-            "gc_pause_time_ms_p99": { "type": "number" },
-            "jvm_heap_used_percent": { "type": "number" }
+            "datapoints": {
+              "type": "integer"
+            },
+            "cpu_usage_cores": {
+              "$ref": "#/$defs/usage_stats"
+            },
+            "memory_usage_mib": {
+              "$ref": "#/$defs/usage_stats"
+            },
+            "peak_cpu_vs_limit_percent": {
+              "type": "number"
+            },
+            "peak_memory_vs_limit_percent": {
+              "type": "number"
+            }
+          }
+        },
+        "pod_status": {
+          "type": "object",
+          "description": "Status of the target container from kubernetes.pods_get",
+          "additionalProperties": false,
+          "properties": {
+            "phase": {"type": "string"
+            },
+            "restart_count": {
+              "type": "integer"
+            },
+            "last_termination_reason": {"type": "string"
+            },
+            "last_exit_code": {"type": "integer"
+            }
           }
         },
         "pod_logs_summary": {

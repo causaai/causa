@@ -49,6 +49,18 @@ spec:
               name: causa-app-config
               key: HELLO_MCP_URL
               optional: true
+        - name: KRUIZE_MCP_URL
+          valueFrom:
+            configMapKeyRef:
+              name: causa-app-config
+              key: KRUIZE_MCP_URL
+              optional: true
+        - name: KUBERNETES_MCP_URL
+          valueFrom:
+            configMapKeyRef:
+              name: causa-app-config
+              key: KUBERNETES_MCP_URL
+              optional: true
         resources:
           requests:
             cpu: 250m

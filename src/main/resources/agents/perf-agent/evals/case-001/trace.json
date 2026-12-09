@@ -4,55 +4,53 @@
       "id": "call#1",
       "server": "kruize",
       "outcome": "executed",
-      "tool": "list_recommendations",
-      "args": {
-        "namespace": "quarkus-bench",
-        "experiment_name": "quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container"
-      },
-      "result": "{\"experiment_name\":\"quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container\",\"recommendation_model\":\"stability\",\"term\":\"flex\",\"resource_scope\":\"under-provisioned\",\"recommendation_timestamp\":\"2026-12-09T10:00:00Z\",\"current_config\":{\"cpu_request\":\"250m\",\"cpu_limit\":\"500m\",\"memory_request\":\"256Mi\",\"memory_limit\":\"512Mi\"},\"recommended_config\":{\"cpu_request\":\"600m\",\"cpu_limit\":\"1000m\",\"memory_request\":\"512Mi\",\"memory_limit\":\"768Mi\"}}"
+      "tool": "listAllExperiments",
+      "args": {},
+      "result": "[{\"experiment_id\":\"b6f1c0aa\",\"experiment_name\":\"quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container\",\"status\":\"IN_PROGRESS\",\"target_cluster\":\"remote\",\"mode\":\"monitor\",\"experiment_type\":\"container\"}]"
     },
     {
       "id": "call#2",
       "server": "kruize",
       "outcome": "executed",
-      "tool": "get_experiment_results",
+      "tool": "getPerformanceOptimizedRecommendations",
       "args": {
-        "experiment_name": "quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container"
+        "containerName": "quarkus-perf-container",
+        "namespace": "quarkus-bench"
       },
-      "result": "{\"cpu_throttling_percent\":42.8,\"memory_rss_peak\":\"498Mi\",\"memory_utilization_percent\":97.2}"
+      "result": "[{\"namespace\":\"quarkus-bench\",\"container_name\":\"quarkus-perf-container\",\"experiment_name\":\"quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container\",\"experiment_type\":\"container\",\"notifications\":[],\"current\":{\"requests\":{\"cpu\":{\"amount\":0.25,\"format\":\"cores\"},\"memory\":{\"amount\":268435456,\"format\":\"bytes\"}},\"limits\":{\"cpu\":{\"amount\":0.5,\"format\":\"cores\"},\"memory\":{\"amount\":536870912,\"format\":\"bytes\"}}},\"recommendation_terms\":{\"short_term\":{\"duration_in_hours\":24.0,\"monitoring_start_time\":\"2026-12-08T10:00:00.000Z\",\"recommendation_engines\":{\"performance\":{\"pods_count\":1,\"config\":{\"requests\":{\"cpu\":{\"amount\":0.6,\"format\":\"cores\"},\"memory\":{\"amount\":536870912,\"format\":\"bytes\"}},\"limits\":{\"cpu\":{\"amount\":1.0,\"format\":\"cores\"},\"memory\":{\"amount\":805306368,\"format\":\"bytes\"}}},\"notifications\":{\"323006\":{\"type\":\"warning\",\"message\":\"CPU request is set too low\",\"code\":323006},\"323008\":{\"type\":\"warning\",\"message\":\"CPU limit is set too low\",\"code\":323008},\"324005\":{\"type\":\"warning\",\"message\":\"Memory request is set too low\",\"code\":324005},\"324007\":{\"type\":\"warning\",\"message\":\"Memory limit is set too low\",\"code\":324007}}}},\"plots\":{\"datapoints\":2,\"plots_data\":{\"2026-12-08T22:00:00.000Z\":{\"cpuUsage\":{\"min\":\"0.21\",\"q1\":\"0.32\",\"median\":\"0.41\",\"q3\":\"0.46\",\"max\":\"0.49\",\"format\":\"cores\"},\"memoryUsage\":{\"min\":\"4.194304E8\",\"q1\":\"4.4040192E8\",\"median\":\"4.8234496E8\",\"q3\":\"5.0331648E8\",\"max\":\"5.1904512E8\",\"format\":\"bytes\"}},\"2026-12-09T04:00:00.000Z\":{\"cpuUsage\":{\"min\":\"0.25\",\"q1\":\"0.35\",\"median\":\"0.44\",\"q3\":\"0.48\",\"max\":\"0.497\",\"format\":\"cores\"},\"memoryUsage\":{\"min\":\"4.2991616E8\",\"q1\":\"4.5088768E8\",\"median\":\"4.9283072E8\",\"q3\":\"5.1380224E8\",\"max\":\"5.22190848E8\",\"format\":\"bytes\"}}}}}}}]"
     },
     {
       "id": "call#3",
-      "server": "jafra",
+      "server": "kubernetes",
       "outcome": "executed",
-      "tool": "get_jvm_metrics",
+      "tool": "pods_list_in_namespace",
       "args": {
         "namespace": "quarkus-bench",
-        "container": "quarkus-perf-container"
+        "labelSelector": "ibm.runtimes.intelligence.monitoring=true"
       },
-      "result": "{\"gc_pause_time_ms_p99\":310,\"jvm_heap_used_percent\":91.5}"
+      "result": "NAMESPACE      APIVERSION  KIND  NAME                   READY  STATUS   RESTARTS\nquarkus-bench  v1          Pod   quarkus-perf-app-7d9f  1/1    Running  0"
     },
     {
       "id": "call#4",
       "server": "kubernetes",
       "outcome": "executed",
-      "tool": "list_pods",
+      "tool": "pods_get",
       "args": {
-        "namespace": "quarkus-bench",
-        "label_selector": "ibm.runtimes.monitoring=true"
+        "name": "quarkus-perf-app-7d9f",
+        "namespace": "quarkus-bench"
       },
-      "result": "{\"pods\":[{\"name\":\"quarkus-perf-app-7d9f\",\"status\":\"Running\",\"containers\":[\"quarkus-perf-container\"]}]}"
+      "result": "apiVersion: v1\nkind: Pod\nmetadata:\n  name: quarkus-perf-app-7d9f\n  namespace: quarkus-bench\nstatus:\n  phase: Running\n  containerStatuses:\n  - name: quarkus-perf-container\n    ready: true\n    restartCount: 2\n    lastState:\n      terminated:\n        exitCode: 137\n        reason: OOMKilled\n        finishedAt: \"2026-12-09T09:41:07Z\"\n"
     },
     {
       "id": "call#5",
       "server": "kubernetes",
       "outcome": "executed",
-      "tool": "get_pod_logs",
+      "tool": "pods_log",
       "args": {
         "namespace": "quarkus-bench",
         "name": "quarkus-perf-app-7d9f",
         "container": "quarkus-perf-container",
-        "tail_lines": 100
+        "tail": 100
       },
       "result": "2026-12-09T09:54:12Z WARN  [io.netty.util.concurrent] EventLoop execution delayed by 285ms due to CPU throttling\n2026-12-09T09:58:41Z WARN  [jvm.gc] G1 Evacuation Pause (young) exceeded target pause time (310ms); heap near limit (468MB/512MB)"
     }

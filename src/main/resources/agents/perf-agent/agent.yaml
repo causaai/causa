@@ -7,31 +7,36 @@ version: 1.0.0
 description: "Monitors Kruize recommendations for under-provisioned containers and generates a Performance Diagnosis JSON."
 
 capabilities: [performance-diagnosis]
-trigger: { type: schedule }           # periodic polling of Kruize; a manual trigger is also available for on-demand demo runs
+trigger: { type: manual }             # called by the Orchestration Agent on its own schedule; no scheduler in this agent
 
+# LLM credentials live in application.properties (causa.llm.providers.*); the agent only names a provider.
 llm:
-  provider: none                      # No LLM for Bobathon demo — agent operates deterministically
+  provider: vertex                    # defined in application.properties: causa.llm.providers.vertex.* (auth: Google ADC)
+  model: claude-sonnet-4-6            # Claude model id as published in Vertex AI Model Garden
+  temperature: 0.1
+  max_tool_iterations: 20             # model turns that request tools (one turn may request several calls)
 
 prompts:
   system: prompts/system.md
   task:   prompts/task.md
 
-skills: [fetch-kruize-recommendations, collect-runtime-metrics, collect-pod-logs, generate-diagnosis]
+skills: [fetch-kruize-recommendations, collect-pod-logs, generate-diagnosis]
 
 # Tool permissions (read-only, default-deny). Names are "<server>.<tool>"; '*' is a wildcard.
 # deny_tools always wins over allow_tools.
+# Tool names are the ones the real MCP servers advertise:
+#   kruize     -> kruize-mcp-server, KruizeTools.java (camelCase names). getCostOptimizedRecommendations and
+#                 getIdleWorkloads are not allowed: the cost engine can recommend lowering resources.
+#   kubernetes -> containers/kubernetes-mcp-server (pods_*)
 mcp:
-  servers: [kruize, jafra, kubernetes]   # defined in mcp.json: mcpServers.*
+  servers: [kruize, kubernetes]   # defined in mcp.json: mcpServers.*
   allow_tools:
-    - "kruize.list_recommendations"
-    - "kruize.get_recommendation"
-    - "kruize.get_experiment_results"
-    - "jafra.get_metrics"
-    - "jafra.get_jvm_metrics"
-    - "jafra.list_metrics"
-    - "kubernetes.get_pod"
-    - "kubernetes.get_pod_logs"
-    - "kubernetes.list_pods"
+    - "kruize.listAllExperiments"
+    - "kruize.getPerformanceOptimizedRecommendations"
+    - "kruize.listAllRecommendations"
+    - "kubernetes.pods_list_in_namespace"
+    - "kubernetes.pods_get"
+    - "kubernetes.pods_log"
   deny_tools: ["*delete*", "*exec*", "*apply*", "*create*", "*update*", "*patch*"]
 
 permissions: { network: [], filesystem: none, write: false }

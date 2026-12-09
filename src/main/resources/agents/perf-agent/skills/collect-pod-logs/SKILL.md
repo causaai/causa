@@ -1,23 +1,24 @@
 ---
 name: collect-pod-logs
-description: Retrieves and filters application pod logs for performance-related symptoms such as OOMKilled, GC overhead, and CPU throttling.
+description: Retrieves pod status and application logs for the affected container and filters them for OOMKilled, GC overhead and CPU throttling symptoms.
 ---
 
 # Collect Pod Logs
 
 ## When to use
-After collecting runtime metrics, to find corroborating evidence of under-provisioning in application logs.
+After fetching the Kruize recommendation, to find corroborating evidence of under-provisioning in the pod status and application logs.
 
 ## Steps
-1. Call `kubernetes.list_pods` with the target namespace and label selector (`ibm.runtimes.monitoring=true`) to identify the pod name for the target workload.
-2. Call `kubernetes.get_pod_logs` for the identified pod and container, requesting recent log lines (last 100 lines or since the recommendation time window).
-3. Filter log lines for performance-related indicators:
+1. Call `kubernetes__pods_list_in_namespace` with `namespace` and `labelSelector` (the trigger's `selector_label`) to identify the pod for the target workload. Match the pod name to the workload name.
+2. Call `kubernetes__pods_get` with `name` and `namespace`. In the status of the target container read `restartCount` and `lastState.terminated` (`reason`, `exitCode`). `reason: OOMKilled` or `exitCode: 137` is OOMKilled evidence. Put these in `evidence.pod_status`.
+3. Call `kubernetes__pods_log` with `name`, `namespace`, `container` and `tail` (default 100). If the container restarted, also call it with `previous: true`.
+4. Filter log lines for performance-related indicators:
    - OOMKilled events or memory limit warnings
    - GC overhead warnings, G1 evacuation pauses, heap near-limit entries
    - CPU throttling evidence, event-loop delays
-4. Record filtered log lines into `evidence.pod_logs_summary`.
-5. Record all call IDs as evidence.
+5. Record the filtered lines in `evidence.pod_logs_summary`. Copy them as they appear in the log.
+6. Record all tool call ids as evidence.
 
 ## Notes
 - Only use tools permitted by the agent's `mcp.allow_tools`.
-- If pod logs are empty or the pod is not found, report INCONCLUSIVE.
+- If the pod is not found or the logs are empty, say so in a finding and lower `confidence`. The Kruize recommendation still stands without log evidence.

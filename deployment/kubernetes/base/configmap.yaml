@@ -10,3 +10,6 @@ data:
   GCP_LOCATION: us-east5
   # MCP server referenced by src/main/resources/mcp.json
   HELLO_MCP_URL: http://hello-mcp:8765/mcp
+  # perf-agent MCP servers. TODO: update the URLs below after confirmation
+  KRUIZE_MCP_URL: http://kruize-mcp-server-service.monitoring:8080/mcp
+  KUBERNETES_MCP_URL: http://kubernetes-mcp-server:8080/mcp

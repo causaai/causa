@@ -5,8 +5,12 @@
       "timeout": 10
     },
     "kruize": {
-      "url": "${KRUIZE_MCP_URL:-http://localhost:8766/mcp}",
+      "url": "${KRUIZE_MCP_URL:-http://localhost:8082/mcp}",
       "timeout": 30
+    },
+    "kubernetes": {
+      "url": "${KUBERNETES_MCP_URL:-http://localhost:8080/mcp}",
+      "timeout": 15
     }
   }
 }
