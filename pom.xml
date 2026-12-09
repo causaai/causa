@@ -16,8 +16,8 @@
         <quarkus.platform.version>3.36.1</quarkus.platform.version>
         <skipITs>true</skipITs>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
-        <langchain4j.version>1.15.1</langchain4j.version>
-        <langchain4j-vertex-anthropic.version>1.15.1-beta25</langchain4j-vertex-anthropic.version>
+        <langchain4j.version>1.23.0</langchain4j.version>
+        <langchain4j-beta.version>1.23.0-beta33</langchain4j-beta.version>
         <hibernate.version>7.3.6.Final</hibernate.version>
     </properties>
 
@@ -111,11 +111,26 @@
             <artifactId>jackson-dataformat-yaml</artifactId>
         </dependency>
 
-        <!-- LangChain4J Skills - DISABLED (not used in this deployment) -->
+        <!-- LangChain4J agentic (beta). Plain library rather than quarkus-langchain4j-agentic: with the extension the
+             untyped agent's userMessage template was not applied (verified), and it needs Quarkus 3.40+. -->
         <dependency>
-            <groupId>io.quarkiverse.langchain4j</groupId>
-            <artifactId>quarkus-langchain4j-skills</artifactId>
-            <version>1.11.0</version>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-agentic</artifactId>
+            <version>${langchain4j-beta.version}</version>
+        </dependency>
+
+        <!-- LangChain4J MCP client. Clients are built per agent from agent.yaml, so the plain library is used. -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-mcp</artifactId>
+            <version>${langchain4j-beta.version}</version>
+        </dependency>
+
+        <!-- LangChain4J Skills. Plain library (not the Quarkus extension) so skills can be scoped per agent. -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-skills</artifactId>
+            <version>${langchain4j-beta.version}</version>
         </dependency>
 
         <!-- LangChain4J Core -->
@@ -150,7 +165,7 @@
         <dependency>
             <groupId>dev.langchain4j</groupId>
             <artifactId>langchain4j-vertex-ai-anthropic</artifactId>
-            <version>${langchain4j-vertex-anthropic.version}</version>
+            <version>${langchain4j-beta.version}</version>
         </dependency>
 
         <!-- Test Dependencies -->

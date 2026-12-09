@@ -1,5 +1,6 @@
 package com.causa.agent.contract;
 
+import com.causa.agent.validation.ValidationResult;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.Instant;
@@ -29,7 +30,7 @@ public record AgentResult(
         String operation,
         Status status,
         Map<String, Object> output,
-        ValidationSummary validationResult,
+        ValidationResult validationResult,
         String externalRef,
         String error,
         Instant startedAt,
@@ -46,18 +47,6 @@ public record AgentResult(
         TIMED_OUT
     }
 
-    public record ValidationSummary(
-            String verdict,
-            Double score,
-            String ruleVerdict,
-            String llmVerdict,
-            Map<String, Object> details
-    ) {
-        public ValidationSummary {
-            details = details != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(details)) : Collections.emptyMap();
-        }
-    }
-
     public static Builder builder() {
         return new Builder();
     }
@@ -69,7 +58,7 @@ public record AgentResult(
         private String operation;
         private Status status;
         private Map<String, Object> output = Collections.emptyMap();
-        private ValidationSummary validationResult;
+        private ValidationResult validationResult;
         private String externalRef;
         private String error;
         private Instant startedAt;
@@ -105,7 +94,7 @@ public record AgentResult(
             return this;
         }
 
-        public Builder validationResult(ValidationSummary validationResult) {
+        public Builder validationResult(ValidationResult validationResult) {
             this.validationResult = validationResult;
             return this;
         }

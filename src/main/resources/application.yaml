@@ -1,0 +1,39 @@
+quarkus:
+  http:
+    # Loopback by default. The agent Deployment overrides it with QUARKUS_HTTP_HOST (its pod IP),
+    # behind a ClusterIP Service and NetworkPolicy.
+    host: 127.0.0.1
+
+causa:
+  agent:
+    # Which agent this container runs. Unset means the container is not an agent.
+    name: ${AGENT_NAME:}
+    definitions-dir: ${AGENT_DEFINITIONS_DIR:agents}
+    # Same env vars as Causa's own LLM config. temperature and maxTokens come from agent.yaml.
+    llm:
+      provider: ${LLM_PROVIDER:}              # anthropic | vertex-ai-anthropic | openai
+      model-name: ${LLM_MODEL_NAME:}
+      base-url: ${LLM_BASE_URL:}
+      api-key: ${LLM_API_KEY:}
+      timeout-seconds: ${LLM_TIMEOUT_SECONDS:180}
+      # Only read when provider is vertex-ai-anthropic
+      vertex:
+        project-id: ${VERTEX_PROJECT_ID:}
+        location: ${VERTEX_LOCATION:us-east5}
+        credentials: ${GOOGLE_APPLICATION_CREDENTIALS:}   # Base64 ADC JSON
+    skills:
+      directory: ${SKILLS_DIR:skills}
+    # MCP server URLs, keyed by the name used in agent.yaml mcpServers[].name.
+    # Add one entry per server the agent uses. Example:
+    #   mcp:
+    #     kubernetes:
+    #       url: ${MCP_KUBERNETES_URL}
+    #       timeout-sec: 30
+  orchestrator:
+    # Set to true only on the container that runs the orchestrator.
+    enabled: ${ORCHESTRATOR_ENABLED:false}
+    # Agent Services keyed by agent name. One entry per agent. Example:
+    #   agents:
+    #     diagnosis:
+    #       url: ${AGENT_DIAGNOSIS_URL}
+    #       timeout-sec: 330

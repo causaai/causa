@@ -1,0 +1,43 @@
+apiVersion: causa/v1
+kind: Agent
+
+metadata:
+  name: _template
+  description: Template agent. Copy this folder, rename it, and edit.
+
+spec:
+  prompts:
+    system: prompts/system.md
+    task: prompts/task.md
+
+  llm:
+    ref: platform-default      # endpoint and key live in deployment config, not here
+    temperature: 0.1
+    maxTokens: 4096
+
+  # Server URLs live in deployment config (causa.agent.mcp.<name>.url).
+  # Only the tools listed under permissions are visible to this agent.
+  mcpServers:
+    - name: kubernetes
+      credentialRef: MCP_KUBERNETES_TOKEN   # name of an env var or mounted secret, never the value
+      permissions:
+        read:
+          - pods_list
+          - pods_log
+          - events_list
+
+  # Names of skill folders shipped in the image (skills/<name>/SKILL.md).
+  skills:
+    - kubernetes-diagnostics
+
+  # The agent validates its own answer. llm: true is not implemented yet.
+  validation:
+    rules: true
+    llm: false
+
+  operations:
+    - run
+
+  limits:
+    timeoutSec: 300
+    maxToolCalls: 25
