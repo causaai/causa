@@ -64,6 +64,10 @@ public class AgentRegistry {
         return Optional.ofNullable(state.agents().get(id));
     }
 
+    public Map<String, AgentInstance> agents() {
+        return state.agents();
+    }
+
     public Map<String, Status> statuses() {
         return state.statuses();
     }
