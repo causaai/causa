@@ -1,0 +1,5 @@
+{
+  "verdict": "VERIFIED",
+  "output": { "language": "en" },
+  "output_contains": { "greeting": "Ada" }
+}

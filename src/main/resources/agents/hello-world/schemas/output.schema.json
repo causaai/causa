@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HelloWorldOutput",
+  "type": "object",
+  "required": ["greeting", "language"],
+  "additionalProperties": false,
+  "properties": {
+    "greeting": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "language": { "type": "string" },
+    "validation": {
+      "type": "object",
+      "description": "Validation report with evidences gathered from the validation engine",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": ["VERIFIED", "PARTIAL", "UNSUPPORTED", "CONTRADICTED", "INCONCLUSIVE"],
+          "description": "Validation verdict produced by evaluating rulesets against output and tool traces"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Weighted validation score"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["proceed", "draft", "block"],
+          "description": "Gate action resulting from the validation verdict"
+        },
+        "evidences": {
+          "type": "array",
+          "description": "Evidences gathered from tool traces and output assertions",
+          "items": {
+            "type": "object",
+            "required": ["ruleset", "rule", "kind", "status", "detail"],
+            "additionalProperties": false,
+            "properties": {
+              "ruleset": { "type": "string", "description": "Identifier of the ruleset" },
+              "rule": { "type": "string", "description": "Identifier of the rule" },
+              "kind": { "type": "string", "enum": ["required", "supporting", "exclusion"], "description": "Rule kind" },
+              "status": { "type": "string", "enum": ["passed", "failed", "no_evidence", "violated"], "description": "Outcome status" },
+              "detail": { "type": "string", "description": "Evidence detail gathered by the validation engine" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
