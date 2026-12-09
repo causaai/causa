@@ -37,14 +37,14 @@ rules:
     kind: supporting
     weight: 2
     description: Prometheus memory metrics were fetched
-    signal: { from: trace, tool: "prometheus.*", outcome: executed }
+    signal: { from: trace, tool: "prometheus.*", outcome: executed, regex: "${input.pod_name}" }
 
   # Jafra data only exists for pods with the async-profiler sidecar, so it only adds weight (as 'optional' in Causa).
   - id: used-jafra
     kind: supporting
     weight: 1
     description: Jafra async-profiler data was fetched
-    signal: { from: trace, tool: "async-profiler.*", outcome: executed }
+    signal: { from: trace, tool: "async-profiler.*", outcome: executed, regex: "${input.pod_name}" }
 
   # Answer shape that the schema cannot express (order and detail of the three solutions).
   - id: root-cause-detailed

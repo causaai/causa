@@ -222,10 +222,21 @@ public final class AgentInstance {
         if (m.find()) {
             return m.group(1).strip();
         }
-        // Models often narrate before the JSON after a tool loop ("All evidence collected. ..."): keep the outermost {...}
-        int start = t.indexOf('{');
-        int end = t.lastIndexOf('}');
-        return !t.startsWith("{") && start >= 0 && end > start ? t.substring(start, end + 1) : t;
+        if (t.startsWith("{")) {
+            return t;
+        }
+        // Models often narrate before the JSON after a tool loop ("All evidence collected. ..."): start at the first
+        // '{' from which valid JSON follows, so braces inside the narration ("{see below}") are skipped.
+        for (int start = t.indexOf('{'); start >= 0; start = t.indexOf('{', start + 1)) {
+            String candidate = t.substring(start);
+            try {
+                JSON.readTree(candidate);
+                return candidate;
+            } catch (Exception ignored) {
+                // not the start of the JSON answer, try the next '{'
+            }
+        }
+        return t;
     }
 
     private static List<String> errors(JsonSchema schema, JsonNode node) {

@@ -15,7 +15,7 @@ llm:
   provider: vertex                    # defined in application.properties: causa.llm.providers.vertex.*
   model: claude-sonnet-4-6
   temperature: 0.1                    # Causa default (causa.llm.temperature)
-  max_tool_iterations: 12
+  max_tool_iterations: 20
 
 prompts:
   system: prompts/system.md
