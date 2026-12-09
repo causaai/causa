@@ -12,6 +12,10 @@
 -- IDs are generated and validated by the application layer.
 -- =============================================================================
 
+-- Enable pgvector extension (idempotent, safe if already created via dev-init.sql or postInitSQL)
+CREATE EXTENSION IF NOT EXISTS vector;
+
+
 -- =============================================================================
 -- 1. ALERTS TABLE (Prometheus Webhook Ingestion)
 -- =============================================================================
