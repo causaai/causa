@@ -26,8 +26,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * </pre>
  * Only streamable HTTP servers (a "url") are supported; "timeout" is in seconds (default 10).
  * "${NAME}" and "${NAME:-default}" are replaced from the environment.
- * The file is the classpath resource /mcp.json, or the file named by causa.mcp.config
- * (environment variable CAUSA_MCP_CONFIG) when set.
+ * The file is the classpath resource /mcp.json, or the file named by causa.mcp.config-file
+ * (environment variable CAUSA_MCP_CONFIG_FILE) when set.
  */
 @ApplicationScoped
 public class McpJsonConfig implements McpConfig {
@@ -36,7 +36,7 @@ public class McpJsonConfig implements McpConfig {
     private static final Pattern VAR = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?}");
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
-    @ConfigProperty(name = "causa.mcp.config")
+    @ConfigProperty(name = "causa.mcp.config-file")
     Optional<String> configFile;
 
     private volatile Map<String, Server> servers = Map.of();
@@ -44,22 +44,40 @@ public class McpJsonConfig implements McpConfig {
     @PostConstruct
     void load() {
         String text;
-        String source;
+        String source = "classpath:mcp.json";
+        Optional<String> configured = configFile.filter(f -> !f.isBlank());
         try {
-            if (configFile.filter(f -> !f.isBlank()).isPresent()) {
-                source = configFile.get();
-                text = Files.readString(Path.of(source));
+            if (configured.isPresent()) {
+                source = configured.get();
+                if (source.startsWith("classpath:")) {
+                    String resourcePath = source.substring("classpath:".length());
+                    try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(resourcePath)) {
+                        if (in == null) {
+                            throw new SpecException("Resource not found on classpath: " + source);
+                        }
+                        text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    }
+                } else if (Files.exists(Path.of(source))) {
+                    text = Files.readString(Path.of(source));
+                } else {
+                    try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream(source)) {
+                        if (in != null) {
+                            text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                        } else {
+                            text = Files.readString(Path.of(source));
+                        }
+                    }
+                }
             } else {
-                source = "classpath:mcp.json";
                 try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream("mcp.json")) {
                     if (in == null) {
-                        throw new SpecException("mcp.json not found on the classpath (or set causa.mcp.config)");
+                        throw new SpecException("mcp.json not found on the classpath (or set causa.mcp.config-file)");
                     }
                     text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 }
             }
         } catch (IOException e) {
-            throw new SpecException("Cannot read mcp.json: " + e.getMessage(), e);
+            throw new SpecException("Cannot read mcp.json from " + source + ": " + e.getMessage(), e);
         }
         try {
             servers = parse(text, System::getenv);
