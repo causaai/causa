@@ -1,0 +1,1 @@
+{ "calls": [ { "server": "hello", "tool": "say_hello", "outcome": "executed", "result": "Hello, Ada! Nice to meet you." } ] }

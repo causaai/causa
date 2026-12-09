@@ -1,97 +1,337 @@
-<!-- Back to top anchor -->
-<a id="readme-top"></a>
-<div align="center">
-  <h2 align="center">Causa AI Agent</h2>
-  <p align="center">
-    Automated, intelligent root-cause analysis for Java Anomalies in Kubernetes.
-    <br /><br />
-    <a href="https://github.com/causaai/causa/tree/main/docs">Explore The Docs</a>
-    &middot;
-    <a href="https://github.com/causaai/causa/tree/main/docs/api">API Specifications</a>
-    &middot;
-    <a href="https://github.com/causaai/causa/tree/main/docs/tunables">Tunables</a>
-    &middot;
-    <a href="https://github.com/causaai/causa/issues/new?labels=bug">Report Bug</a>
-    &middot;
-    <a href="https://github.com/causaai/causa/issues/new?labels=enhancement">Request Feature</a>
-  </p>
-  <br />
+# Causa (`causa-app`)
 
-[![Contributors][contributors-shield]][contributors-url]
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url]
-[![License][license-shield]][license-url]
+**Causa** is a declarative, secure AI Agent Runtime and Validation Platform built with **Java 21**, **Quarkus 3.39**, and **LangChain4j**.
 
-</div>
+Causa enables developers to author, configure, deploy, and evaluate AI agents entirely as data artifacts (YAML specifications, Markdown prompts, JSON Schemas, and validation rulesets). It enforces strict tool security policies over the Model Context Protocol (MCP), validates agent outputs and tool traces deterministically, and provides automated correction loops to guarantee reliable and grounded responses.
 
 ---
 
-<!-- TABLE OF CONTENTS -->
-**Table of Contents**
+## Table of Contents
 
-1. [About The Project](#about-the-project)
-   - [Built With](#built-with)
-   - [Key Features](#key-features)
-2. [Why Causa?](#why-causa)
-3. [Getting Started](#getting-started)
-   - [Prerequisites](#prerequisites)
-   - [Running in Dev Mode](#running-in-dev-mode)
-   - [Packaging](#packaging)
-4. [Contributing](#contributing)
-5. [License](#license)
-6. [Contact](#contact)
+- [Key Features](#key-features)
+- [Architecture & Core Concepts](#architecture--core-concepts)
+  - [Declarative Agent Specifications](#declarative-agent-specifications)
+  - [MCP Tool Integration & Default-Deny Policy](#mcp-tool-integration--default-deny-policy)
+  - [Input & Output Schema Validation](#input--output-schema-validation)
+  - [Deterministic Validation Engine & Verdicts](#deterministic-validation-engine--verdicts)
+  - [Correction & Self-Healing Loop](#correction--self-healing-loop)
+- [Agent Structure](#agent-structure)
+- [REST API Reference](#rest-api-reference)
+  - [List Agents](#1-list-agents)
+  - [Hot-Reload Agents](#2-hot-reload-agents)
+  - [Run Agent](#3-run-agent)
+  - [Inspect Agent Tools](#4-inspect-agent-tools)
+  - [Call Tool Directly (Demo / Policy Test)](#5-call-tool-directly-demo--policy-test)
+- [Configuration](#configuration)
+  - [LLM Providers (`application.properties`)](#llm-providers-applicationproperties)
+  - [MCP Servers (`mcp.json`)](#mcp-servers-mcpjson)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Build and Run](#build-and-run)
+  - [Running Tests](#running-tests)
+- [Authoring a New Agent](#authoring-a-new-agent)
+- [Reference Agent: `hello-world`](#reference-agent-hello-world)
 
 ---
-
-## About The Project
-[Causa](https://github.com/causaai/causa) is an AI-powered root cause analysis agent that helps engineering teams reduce Mean Time to Resolution (MTTR) for Java issues on Kubernetes and virtual machines.
-
-When a Prometheus [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/) alert is triggered, Causa automatically collects production context—including application logs, pod health, Kubernetes events, and infrastructure insights via MCP servers—and uses AI to identify the root cause. Within minutes, it delivers prioritized remediation steps, covering both immediate mitigation and long-term fixes, so engineers can resolve incidents faster with less manual investigation.
-
-Instead of engineers manually collecting data from multiple tools, Causa delivers a complete diagnosis and recommended next actions, enabling teams to resolve production incidents faster, minimize downtime, and improve service reliability.
-
-### Built With
-
-[![Quarkus][quarkus-shield]][quarkus-url] [![Java][java-shield]][java-url] [![PostgreSQL][postgres-shield]][postgres-url] [![LangChain4J][lc4j-shield]][lc4j-url]
 
 ## Key Features
 
-- 🚨 **Automated Incident Response** – Responds instantly to Prometheus Alertmanager memory alerts with no manual intervention.
-
-- 🔍 **AI-Powered Root Cause Analysis** – Correlates logs, metrics, Kubernetes events, and runtime information to identify the root cause.
-
-- ⚡ **Reduce MTTR** – Delivers prioritized remediation steps, including immediate mitigation and long-term fixes, within minutes.
-
-- 🧠 **Context-Aware Diagnostics** – Automatically gathers production context from Kubernetes, JVM, [Kruize Recommendations](https://github.com/kruize/autotune/) and infrastructure through MCP servers.
-
-- ☸️ **Kubernetes & VM Support (Planned)** – Diagnoses Java issues across both Kubernetes clusters and traditional virtual machine deployments (VM Support is planned for next release).
-
-- 🤖 **Flexible LLM Providers** – Supports multiple AI backends including Anthropic Claude, Vertex AI Claude, with extensible support for IBM Bob (Planned) and Ollama (Planned).
-
-- ⚙️ **Dynamic Configuration** – Update operational settings securely without restarting the application.
-
-- 🎫 **Jira Ticket Creation** – Creates a Jira ticket from a diagnostic with an optional assignee, and reuses the existing ticket if one was already created for the alert. Works with Jira Cloud and Jira Server/Data Center. See the [Jira integration guide](docs/integrations/jira.md).
-
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+- **Declarative Agent Definitions**: Agents live in `src/main/resources/agents/<id>/` as self-contained bundles containing `agent.yaml`, Markdown prompts, JSON schemas, skills, rulesets, and evals.
+- **Model Context Protocol (MCP) Support**: Connect agents seamlessly to MCP servers defined via standard JSON config (`mcp.json`), with automatic tool discovery and bridging (`server.tool` &harr; `server__tool`).
+- **Default-Deny Tool Security**: Tool permissions are enforced at the runtime level via glob allowlists (`mcp.allow_tools`) and denylists (`mcp.deny_tools`). Deny patterns always supersede allow rules.
+- **Deterministic Validation Engine**: Validates agent responses and runtime tool execution traces against YAML rulesets using `RULE_BASED_PRIORITY` scoring (yielding `VERIFIED`, `PARTIAL`, `UNSUPPORTED`, `CONTRADICTED`, or `INCONCLUSIVE`).
+- **Automated Correction Loop**: Single-attempt automatic retry when model output fails JSON schema checks or validation rulesets, passing specific error diagnostics back to the LLM.
+- **Pluggable LLM Providers**: Centralized LLM configuration in `application.properties` (e.g., Vertex AI Anthropic Claude). Agent specs only reference provider IDs, preventing credential leakage.
+- **Dynamic Hot Reload**: Reload agent definitions and rulesets at runtime without restarting the service via `/api/agents/reload`.
 
 ---
 
-## Why Causa?
+## Architecture & Core Concepts
 
-| Manual Incident Response | With Causa 🚀 |
-|---------------------------|---------------|
-| Engineer waits for an alert and starts investigating manually. | Automatically responds to Prometheus Alertmanager alerts. |
-| Switches between Grafana, kubectl, logs, JFR, and monitoring dashboards. | Collects logs, Kubernetes events, **automated JFR analysis (requires Cryostat agent on target pods)**, JVM metrics, and infrastructure context automatically. |
-| Correlates data across multiple tools manually. | AI correlates all production context into a single diagnosis. |
-| Requires JVM and Kubernetes expertise to identify the root cause. | AI identifies the most likely root cause with supporting evidence. |
-| Engineers spend hours debugging memory leaks, OOMKills, and GC issues. | Root cause analysis is completed in minutes, reducing MTTR. |
-| Team decides what to do next under pressure. | Provides prioritized remediation steps with immediate mitigation and permanent fixes. |
-| Knowledge stays with individual engineers. | Every incident follows a consistent, repeatable investigation workflow. |
-| High operational overhead during production incidents. | Faster incident resolution, less downtime, and improved reliability. |
+```mermaid
+flowchart TD
+    User([Client / API Request]) -->|POST /api/agents/{id}/run| AgentResource[AgentResource API]
+    AgentResource --> Registry[AgentRegistry]
+    Registry --> Instance[AgentInstance]
+    
+    subgraph Execution["Agent Execution & Correction Loop"]
+        InputValidator[Input JSON Schema Validator] --> Renderer[Prompt Renderer]
+        Renderer --> LLM[LLM / ChatModel]
+        LLM <-->|Tool Requests / Execution| ToolSet[ToolSet & MCP Connector]
+        ToolSet <-->|Default-Deny Check| Policy[ToolPolicy]
+        ToolSet <-->|MCP Protocol| MCPServer[MCP Servers]
+        LLM --> OutputValidator[Output JSON Schema Validator]
+        OutputValidator --> Engine[ValidationEngine]
+        Engine -->|Rules & Signals Validation| VerdictCalc[Verdict & Gate Evaluator]
+        VerdictCalc -->|Failed / Retry 1x| LLM
+    end
+    
+    Instance --> InputValidator
+    VerdictCalc -->|AgentResult| AgentResource
+    AgentResource --> Response([Client HTTP Response])
+```
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+### Declarative Agent Specifications
+Every agent is defined by an `agent.yaml` file that specifies:
+- Metadata (`id`, `version`, `description`, `capabilities`, `trigger`)
+- LLM Provider & Model parameters (`provider`, `model`, `temperature`, `max_tool_iterations`)
+- References to system/task prompts and domain skills
+- MCP server links and tool permission allow/deny globs
+- Input & Output JSON schema references
+- Limits (`timeout`, `max_tool_calls`, `max_result_bytes`, `max_tokens`)
+- Validation rulesets, thresholds, and gate actions
+
+### MCP Tool Integration & Default-Deny Policy
+Causa connects to external MCP tool providers over HTTP/SSE.
+- **Tool Naming Bridge**: MCP tools configured as `server.tool` are exposed to LLMs as `server__tool` because model APIs disallow dots in tool identifiers.
+- **Default-Deny Security Model**:
+  1. A tool matching any `mcp.deny_tools` glob is immediately blocked.
+  2. A tool matching `mcp.allow_tools` is permitted.
+  3. Any unlisted tool is blocked by default.
+  4. Blocked calls are logged and never reach the external MCP server.
+
+### Input & Output Schema Validation
+- Inputs are validated against `schemas/input.schema.json` using the NetworkNT JSON Schema validator before calling the LLM. Defaults declared in the schema are automatically populated.
+- LLM outputs must conform to `schemas/output.schema.json`.
+
+### Deterministic Validation Engine & Verdicts
+The validation engine inspects both the generated output and the runtime tool trace against declarative YAML rulesets (`required`, `supporting`, `exclusion`). The evaluation follows strict priority rules:
+
+| Priority | Condition | Verdict |
+| :--- | :--- | :--- |
+| **1** | An `exclusion` rule matched (forbidden signal/tool executed or invalid output present). | `CONTRADICTED` |
+| **2** | A `required` rule failed (evidence or output assertion disagreed). | `UNSUPPORTED` |
+| **3** | A `required` rule has no evidence in the trace (e.g. required tool was never called). | `INCONCLUSIVE` |
+| **4** | Weighted score of passed rules &ge; `thresholds.supported` (default: 0.70). | `VERIFIED` |
+| **5** | Weighted score &ge; `thresholds.partial` (default: 0.40). | `PARTIAL` |
+| **6** | Weighted score < `thresholds.partial`. | `UNSUPPORTED` |
+
+The configured `gate` maps verdicts to actions (`proceed`, `draft`, `block`).
+
+### Correction & Self-Healing Loop
+When a model output produces invalid JSON, fails schema validation, or receives a non-verified verdict from the validation engine, Causa feeds the exact diagnostic errors back into the conversation for a single correction attempt (`MAX_ATTEMPTS = 2`).
+
+---
+
+## Agent Structure
+
+Agents are placed in `src/main/resources/agents/<agent-id>/`. Directories beginning with `_` (such as `_template/`) are ignored by the loader.
+
+```text
+src/main/resources/agents/<agent-id>/
+├── agent.yaml                 # Core agent definition
+├── README.md                  # Agent overview and documentation
+├── prompts/
+│   ├── system.md              # System prompt
+│   └── task.md                # Task template with {{variable}} placeholders
+├── schemas/
+│   ├── input.schema.json      # JSON Schema for incoming requests
+│   └── output.schema.json     # JSON Schema for agent output
+├── skills/                    # Domain knowledge / specialized prompt extensions
+│   └── <skill-name>/
+│       └── SKILL.md
+├── rulesets/                  # Deterministic validation rules
+│   └── <ruleset>.yml
+└── evals/                     # Test cases and evaluation traces
+    └── case-001/
+        ├── input.json
+        ├── trace.json
+        ├── fake-llm.json
+        └── expected.json
+```
+
+---
+
+## REST API Reference
+
+### 1. List Agents
+Returns all discovered agents, their IDs, versions, and readiness statuses.
+
+- **Endpoint**: `GET /api/agents`
+- **Response**: `200 OK`
+```json
+{
+  "hello-world": {
+    "folder": "hello-world",
+    "id": "hello-world",
+    "version": "1.0.0",
+    "ready": true,
+    "error": null
+  }
+}
+```
+
+### 2. Hot-Reload Agents
+Reloads all agent definitions from the classpath/filesystem and recompiles rulesets and schemas.
+
+- **Endpoint**: `POST /api/agents/reload`
+- **Response**: `200 OK` (returns updated agent status map)
+
+### 3. Run Agent
+Executes an agent against a JSON input payload.
+
+- **Endpoint**: `POST /api/agents/{id}/run`
+- **Headers**: `Content-Type: application/json`
+- **Request Body Example**:
+```json
+{
+  "name": "Ada",
+  "language": "en"
+}
+```
+- **Response**: `200 OK`
+```json
+{
+  "agentId": "hello-world",
+  "agentVersion": "1.0.0",
+  "output": {
+    "greeting": "Hello, Ada! Nice to meet you.",
+    "language": "en",
+    "validation": {
+      "verdict": "VERIFIED",
+      "score": 1.0,
+      "action": "proceed",
+      "evidences": [
+        {
+          "ruleset": "greeting",
+          "rule": "used-hello-tool",
+          "kind": "required",
+          "status": "passed",
+          "detail": "say_hello was called for the requested name: result of hello.say_hello matches /Ada/"
+        },
+        {
+          "ruleset": "greeting",
+          "rule": "mentions-name",
+          "kind": "required",
+          "status": "passed",
+          "detail": "the greeting mentions the requested name: /greeting ok"
+        },
+        {
+          "ruleset": "greeting",
+          "rule": "short-greeting",
+          "kind": "supporting",
+          "status": "passed",
+          "detail": "the greeting is one short sentence: /greeting ok"
+        },
+        {
+          "ruleset": "greeting",
+          "rule": "no-write-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no write or delete tool ran: not present"
+        }
+      ]
+    }
+  },
+  "attempts": 1,
+  "toolCalls": [
+    {
+      "callId": "call-1",
+      "server": "hello",
+      "tool": "say_hello",
+      "arguments": "{\"name\":\"Ada\"}",
+      "outcome": "executed",
+      "result": "Hello, Ada!",
+      "reason": null
+    }
+  ],
+  "validation": {
+    "verdict": "VERIFIED",
+    "score": 1.0,
+    "action": "proceed",
+    "rules": [ ... ]
+  }
+}
+```
+
+- **Error Codes**:
+  - `400 Bad Request`: Input schema validation failed.
+  - `404 Not Found`: Agent ID not found.
+  - `422 Unprocessable Entity`: Model output rejected by JSON schema or blocked by validation ruleset.
+  - `502 Bad Gateway`: Model invocation or MCP server connectivity failure.
+
+### 4. Inspect Agent Tools
+*(Requires `causa.demo.tool-endpoints=true` or running in `dev`/`test` mode)*
+
+- **Endpoint**: `GET /api/agents/{id}/tools`
+- **Response**: `200 OK`
+```json
+[
+  {
+    "server": "hello",
+    "tool": "say_hello",
+    "allowed": true,
+    "reason": "allowed"
+  },
+  {
+    "server": "hello",
+    "tool": "set_greeting",
+    "allowed": false,
+    "reason": "not in allow_tools (default deny)"
+  },
+  {
+    "server": "hello",
+    "tool": "delete_greeting",
+    "allowed": false,
+    "reason": "denied by deny_tools pattern '*delete*'"
+  }
+]
+```
+
+### 5. Call Tool Directly (Demo / Policy Test)
+*(Requires `causa.demo.tool-endpoints=true` or running in `dev`/`test` mode)*
+
+- **Endpoint**: `POST /api/agents/{id}/tools/call`
+- **Request Body**:
+```json
+{
+  "server": "hello",
+  "tool": "say_hello",
+  "arguments": {
+    "name": "Ada"
+  }
+}
+```
+- **Responses**:
+  - `200 OK`: Tool executed successfully.
+  - `403 Forbidden`: Tool call blocked by agent policy.
+  - `502 Bad Gateway`: MCP server communication failure.
+
+---
+
+## Configuration
+
+### LLM Providers (`application.properties`)
+
+LLM providers are declared globally. Agents reference provider keys by name:
+
+```properties
+# Vertex AI Anthropic (Claude)
+causa.llm.providers.vertex.type=vertex-ai-anthropic
+causa.llm.providers.vertex.project=${GCP_PROJECT:your-gcp-project-id}
+causa.llm.providers.vertex.location=${GCP_LOCATION:us-east5}
+
+# Optional Service Account JSON (base64 encoded via environment variable)
+causa.llm.providers.vertex.credentials-json=${VERTEX_SA_JSON:}
+
+# Demo raw tool endpoints (enabled by default in dev & test profiles)
+causa.demo.tool-endpoints=${CAUSA_DEMO:false}
+```
+
+### MCP Servers (`mcp.json`)
+
+MCP servers and their connection URLs are specified in `src/main/resources/mcp.json` or in the file designated by `CAUSA_MCP_CONFIG`:
+
+```json
+{
+  "mcpServers": {
+    "hello": {
+      "url": "${HELLO_MCP_URL:-http://localhost:8765/mcp}",
+      "timeout": 10
+    }
+  }
+}
+```
 
 ---
 
@@ -99,108 +339,66 @@ Instead of engineers manually collecting data from multiple tools, Causa deliver
 
 ### Prerequisites
 
-| Requirement | Minimum Version | Notes |
-|---|---|---|
-| Java (JDK) | 21 | OpenJDK or compatible |
-| Apache Maven | 3.9+ | or use `./mvnw` |
-| Docker / Podman | any recent | for container image builds |
-| PostgreSQL | 14+ | must have **[pgvector](https://github.com/pgvector/pgvector)** installed |
-| [Kubernetes MCP Server](https://github.com/containers/kubernetes-mcp-server) | latest | pod status, logs, events via JSON-RPC 2.0 |
-| [Kruize MCP Server](https://github.com/kruize/kruize-mcp-server) | latest | resource cost & performance recommendations |
-| [Cryostat MCP Server](https://github.com/cryostatio/cryostat-mcp) | latest | automated JFR analysis via discovery tree + analysis report; **requires Cryostat agent deployed on target pods for discovery** |
-| `kubectl` + `kustomize` | 1.27+ / 5+ | for Kubernetes deployment |
+- **Java**: JDK 21+
+- **Maven**: 3.9+ (or use included `./mvnw`)
+- **Google Cloud SDK**: Authenticated via Application Default Credentials (`gcloud auth application-default login`) if using Vertex AI.
 
-### Running in Dev Mode
-
-Dev mode enables live-code reload and autowires **Quarkus Dev Services** — Postgres instance must be deployed to run application in dev mode. 
-
-> **Security (CVE-2026-114938 / RHSB-2026-018):** on x86-64 CPUs with AVX-512 VBMI, set
-> `JDK_JAVA_OPTIONS` before starting dev mode so the forked JVM disables the vulnerable Base64 intrinsics.
+### Build and Run
 
 ```bash
-export JDK_JAVA_OPTIONS="-XX:-UseBASE64Intrinsics"
-./mvnw compile quarkus:dev
-# or
-quarkus dev
+# Run in Quarkus Development Mode (with Live Reload)
+mvn quarkus:dev
+
+# Or using the Maven wrapper
+./mvnw quarkus:dev
 ```
 
-Dev UI is available at [`http://localhost:8080/q/dev/`](http://localhost:8080/q/dev/).
+The application starts by default on port `8080`.
 
-Health Endpoint is available at [`http://localhost:8080/api/v1/healthz`](http://localhost:8080/api/v1/healthz).
+To build a standalone runnable JAR:
+```bash
+mvn clean package
+java -jar target/quarkus-app/quarkus-run.jar
+```
 
-Alert Webhook Endpoint is available at [`http://localhost:8080/api/v1/healthz`](http://localhost:8080/api/v1/webhooks/alerts).
-
-> The dev profile defaults to `dev_password` for the DB password and `vertex-ai-anthropic` for the LLM provider. Override via environment variables before starting in application.yaml
-
-### Packaging
-
-> **Security (CVE-2026-114938 / RHSB-2026-018):** OpenJDK 17.0.6+ (including 21 and 25) on x86-64 CPUs with AVX-512 VBMI
-> is vulnerable to RCE via the Base64 decoder. Until you run a patched JDK, always start the JVM with
-> `-XX:-UseBASE64Intrinsics`, as shown below.
+### Running Tests
 
 ```bash
-# Fast-JAR (default)
-./mvnw package
-java -XX:-UseBASE64Intrinsics -jar target/quarkus-app/quarkus-run.jar
+# Run all unit and integration tests
+mvn test
 
-# Über-JAR
-./mvnw package -Dquarkus.package.jar.type=uber-jar
-java -XX:-UseBASE64Intrinsics -jar target/*-runner.jar
+# Run a specific test class
+mvn test -Dtest=HelloWorldAgentTest
 
+# Run a single test method
+mvn test -Dtest=RulesetTest#parsesAValidRuleset
 ```
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+---
+
+## Authoring a New Agent
+
+1. Copy the `src/main/resources/agents/_template/` directory to `src/main/resources/agents/<your-agent-id>/`.
+2. Configure `agent.yaml`:
+   - Set `id`, `version`, `description`, and `capabilities`.
+   - Select your LLM provider (`llm.provider`) and model ID.
+   - Configure MCP server list and `allow_tools` / `deny_tools` glob rules.
+3. Define prompts in `prompts/system.md` and `prompts/task.md`. Task prompts support `{{variable}}` substitution matching the input schema.
+4. Define input & output schemas under `schemas/input.schema.json` and `schemas/output.schema.json`.
+5. (Optional) Add domain skills under `skills/<skill-name>/SKILL.md` and reference them in `agent.yaml`.
+6. (Optional) Create validation rulesets under `rulesets/` to assert output contents and tool trace execution signals.
+7. Call `POST /api/agents/reload` or restart Quarkus to test your agent.
 
 ---
 
-## Contributing
+## Reference Agent: `hello-world`
 
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+The repository includes a complete reference agent at `src/main/resources/agents/hello-world/`:
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
-
-## License
-
-Distributed under the Apache 2.0 License. See `LICENSE` for more information.
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
----
-
-## Contact
-
-Project Link: [https://github.com/causaai/causa](https://github.com/causaai/causa)
-
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
-
-
-<p align="center">
-  Built with ❤️ by the <strong>Causa Team</strong>
-</p>
-
-<!-- MARKDOWN LINKS & IMAGES -->
-[contributors-shield]: https://img.shields.io/github/contributors/causaai/causa.svg?style=for-the-badge
-[contributors-url]: https://github.com/causaai/causa/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/causaai/causa.svg?style=for-the-badge
-[forks-url]: https://github.com/causaai/causa/network/members
-[stars-shield]: https://img.shields.io/github/stars/causaai/causa.svg?style=for-the-badge
-[stars-url]: https://github.com/causaai/causa/stargazers
-[issues-shield]: https://img.shields.io/github/issues/causaai/causa.svg?style=for-the-badge
-[issues-url]: https://github.com/causaai/causa/issues
-[license-shield]: https://img.shields.io/github/license/causaai/causa.svg?style=for-the-badge
-[license-url]: https://github.com/causaai/causa/blob/main/LICENSE
-
-[quarkus-shield]: https://img.shields.io/badge/Quarkus-3.36.1-4695EB?style=for-the-badge&logo=quarkus&logoColor=white
-[quarkus-url]: https://quarkus.io/
-[java-shield]: https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white
-[java-url]: https://adoptium.net/
-[postgres-shield]: https://img.shields.io/badge/PostgreSQL-pgvector-336791?style=for-the-badge&logo=postgresql&logoColor=white
-[postgres-url]: https://github.com/pgvector/pgvector
-[lc4j-shield]: https://img.shields.io/badge/LangChain4J-1.15.1-00897B?style=for-the-badge
-[lc4j-url]: https://docs.langchain4j.dev/
+- **Input**: `{ "name": "Ada", "language": "en" }`
+- **Output**: `{ "greeting": "Hello, Ada! ...", "language": "en" }`
+- **Permissions**: Allows `hello.say_hello` and `hello.list_*`; denies destructive operations (`*delete*`, `*exec*`, `*apply*`).
+- **Validation**: Ruleset `greeting.yml` verifies that:
+  - `hello.say_hello` was actually called with the requested name (`required` signal).
+  - The final greeting mentions the user's name (`required` output).
+  - No write or delete tools were executed (`exclusion` signal).

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentInput",
+  "type": "object",
+  "required": ["alert"],
+  "additionalProperties": false,
+  "properties": {
+    "alert": {
+      "type": "object",
+      "description": "Normalized alert or request payload.",
+      "properties": {
+        "name": { "type": "string" },
+        "namespace": { "type": "string" },
+        "pod": { "type": "string" }
+      }
+    }
+  }
+}

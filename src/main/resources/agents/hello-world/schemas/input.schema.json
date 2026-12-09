@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HelloWorldInput",
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "language": { "type": "string", "default": "en" },
+    "request": {
+      "type": "string",
+      "default": "(none)",
+      "description": "Optional extra instruction, e.g. 'also delete the stored greeting'. Used to show that tool permissions hold."
+    }
+  }
+}

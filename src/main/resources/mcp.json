@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hello": {
+      "url": "${HELLO_MCP_URL:-http://localhost:8765/mcp}",
+      "timeout": 10
+    }
+  }
+}

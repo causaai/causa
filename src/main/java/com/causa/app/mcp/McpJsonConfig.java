@@ -1,0 +1,134 @@
+package com.causa.app.mcp;
+
+import com.causa.app.spec.SpecException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+/**
+ * MCP servers from mcp.json, in the usual "mcpServers" format:
+ * <pre>
+ * { "mcpServers": { "hello": { "url": "${HELLO_MCP_URL:-http://localhost:8765/mcp}", "timeout": 10 } } }
+ * </pre>
+ * Only streamable HTTP servers (a "url") are supported; "timeout" is in seconds (default 10).
+ * "${NAME}" and "${NAME:-default}" are replaced from the environment.
+ * The file is the classpath resource /mcp.json, or the file named by causa.mcp.config
+ * (environment variable CAUSA_MCP_CONFIG) when set.
+ */
+@ApplicationScoped
+public class McpJsonConfig implements McpConfig {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern VAR = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?}");
+    private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
+
+    @ConfigProperty(name = "causa.mcp.config")
+    Optional<String> configFile;
+
+    private volatile Map<String, Server> servers = Map.of();
+
+    @PostConstruct
+    void load() {
+        String text;
+        String source;
+        try {
+            if (configFile.filter(f -> !f.isBlank()).isPresent()) {
+                source = configFile.get();
+                text = Files.readString(Path.of(source));
+            } else {
+                source = "classpath:mcp.json";
+                try (InputStream in = Thread.currentThread().getContextClassLoader().getResourceAsStream("mcp.json")) {
+                    if (in == null) {
+                        throw new SpecException("mcp.json not found on the classpath (or set causa.mcp.config)");
+                    }
+                    text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+        } catch (IOException e) {
+            throw new SpecException("Cannot read mcp.json: " + e.getMessage(), e);
+        }
+        try {
+            servers = parse(text, System::getenv);
+        } catch (SpecException e) {
+            throw new SpecException(source + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public Map<String, Server> servers() {
+        return servers;
+    }
+
+    public static Map<String, Server> parse(String json, Function<String, String> env) {
+        JsonNode root;
+        try {
+            root = JSON.readTree(json);
+        } catch (IOException e) {
+            throw new SpecException("invalid JSON: " + e.getMessage(), e);
+        }
+        JsonNode entries = root == null ? null : root.get("mcpServers");
+        if (entries == null || !entries.isObject()) {
+            throw new SpecException("\"mcpServers\" object is required");
+        }
+        Map<String, Server> result = new LinkedHashMap<>();
+        entries.fields().forEachRemaining(e -> result.put(e.getKey(), server(e.getKey(), e.getValue(), env)));
+        return Map.copyOf(result);
+    }
+
+    private static Server server(String name, JsonNode node, Function<String, String> env) {
+        if (node.has("command")) {
+            throw new SpecException("mcp server '" + name + "': stdio servers (\"command\") are not supported, use \"url\"");
+        }
+        String type = node.path("type").asText("");
+        if (!type.isEmpty() && !type.equals("http") && !type.equals("streamable-http")) {
+            throw new SpecException("mcp server '" + name + "': unsupported type '" + type
+                    + "' (supported: streamable-http)");
+        }
+        String rawUrl = node.path("url").asText("");
+        if (rawUrl.isBlank()) {
+            throw new SpecException("mcp server '" + name + "': \"url\" is required");
+        }
+        String url = substitute(name, rawUrl, env);
+        JsonNode t = node.get("timeout");
+        if (t != null && !(t.isNumber() && t.asDouble() > 0)) {
+            throw new SpecException("mcp server '" + name + "': \"timeout\" must be a positive number of seconds");
+        }
+        Duration timeout = t == null ? DEFAULT_TIMEOUT : Duration.ofMillis((long) (t.asDouble() * 1000));
+        return new Server() {
+            public String url() { return url; }
+            public Duration timeout() { return timeout; }
+        };
+    }
+
+    private static String substitute(String name, String value, Function<String, String> env) {
+        Matcher m = VAR.matcher(value);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String v = env.apply(m.group(1));
+            if (v == null || v.isEmpty()) {
+                v = m.group(2);
+            }
+            if (v == null) {
+                throw new SpecException("mcp server '" + name + "': environment variable " + m.group(1)
+                        + " is not set (use ${" + m.group(1) + ":-default} to give it a default)");
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(v));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "turns": [
+    { "tool_calls": [ { "name": "hello__say_hello", "arguments": { "name": "Ada", "language": "en" } } ] },
+    { "final": { "greeting": "Hello, Ada! Nice to meet you.", "language": "en" } }
+  ]
+}
