@@ -10,7 +10,7 @@ trigger: { type: manual }
 
 llm:
   provider: vertex                    # defined in application.properties: causa.llm.providers.vertex.* (auth: Google ADC)
-  model: claude-sonnet-4-5@20250929   # Claude model id as published in Vertex AI Model Garden
+  model: claude-sonnet-4-6   # Claude model id as published in Vertex AI Model Garden
   temperature: 0.2
   max_tool_iterations: 3
 
