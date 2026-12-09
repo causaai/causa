@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: causa-app
+  labels:
+    app.kubernetes.io/name: causa-app
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: causa-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: causa-app
+        app.kubernetes.io/component: backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: causa-app
+        image: quay.io/causaaihub/causa:main
+        imagePullPolicy: Always
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        # Vertex AI provider settings (see application.properties). Credentials are
+        # supplied separately, e.g. via the ADC patch / Workload Identity.
+        - name: GCP_PROJECT
+          valueFrom:
+            secretKeyRef:
+              name: causa-llm-secrets
+              key: VERTEX_PROJECT_ID
+              optional: true
+        - name: GCP_LOCATION
+          valueFrom:
+            configMapKeyRef:
+              name: causa-app-config
+              key: GCP_LOCATION
+              optional: true
+        - name: HELLO_MCP_URL
+          valueFrom:
+            configMapKeyRef:
+              name: causa-app-config
+              key: HELLO_MCP_URL
+              optional: true
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+        # Quarkus has no health extension; probe the TCP port.
+        readinessProbe:
+          tcpSocket:
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 3
+        livenessProbe:
+          tcpSocket:
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          timeoutSeconds: 3
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}

@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: causa-app-config
+  labels:
+    app.kubernetes.io/name: causa-app
+    app.kubernetes.io/component: config
+data:
+  # Vertex AI region used by the `vertex` LLM provider
+  GCP_LOCATION: us-east5
+  # MCP server referenced by src/main/resources/mcp.json
+  HELLO_MCP_URL: http://hello-mcp:8765/mcp

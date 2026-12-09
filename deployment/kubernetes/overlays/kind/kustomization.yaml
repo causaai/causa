@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Everything, including the Namespace itself, is placed in this namespace.
+# scripts/deploy.sh overrides it with --namespace.
+namespace: causa
+
+resources:
+- namespace.yaml
+- ../../base
+
+components:
+- ../../components/vertex-adc
+
+# Image built locally and loaded into the cluster:
+#   docker build -t quay.io/user/causa-backend:agent3 .
+#   kind load docker-image quay.io/user/causa-backend:agent3 --name <cluster>
+images:
+- name: quay.io/causaaihub/causa
+  newName: quay.io/user/causa-backend
+  newTag: agent3
+
+patches:
+- path: deployment-patch.yaml
