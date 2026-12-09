@@ -1,0 +1,13 @@
+{
+  "alert_id": "alrt_7f3a9c21b4d8e602",
+  "alert_name": "ContainerHighMemory",
+  "severity": "critical",
+  "alert_timestamp": "2026-12-09T09:58:41Z",
+  "cluster": "chaos-lab",
+  "namespace": "quarkus-bench",
+  "pod_name": "quarkus-perf-app-6d9f7b8c5-x2k4q",
+  "container_name": "quarkus-perf-container",
+  "workload_name": "quarkus-perf-app",
+  "workload_type": "Deployment",
+  "annotations": "Container memory above 90% of limit"
+}

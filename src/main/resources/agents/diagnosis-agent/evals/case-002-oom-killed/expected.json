@@ -1,0 +1,8 @@
+{
+  "verdict": "PARTIAL",
+  "claims": [
+    "anomaly_type is OOM_KILLED",
+    "exit code 137 and OOMKilled are quoted from pods_get"
+  ],
+  "note": "Prometheus and Jafra were not called, so the score is below 0.7 (8 of 12 weight passed = 0.67)"
+}

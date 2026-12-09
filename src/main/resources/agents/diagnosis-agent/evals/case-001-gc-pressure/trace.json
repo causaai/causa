@@ -1,0 +1,85 @@
+{
+  "calls": [
+    {
+      "id": "call#1",
+      "server": "kubernetes",
+      "tool": "pods_get",
+      "args": {
+        "name": "quarkus-perf-app-6d9f7b8c5-x2k4q",
+        "namespace": "quarkus-bench"
+      },
+      "result": "State: Running\nStarted At: 2026-12-09T09:10:02Z\nRestart Count: 0\nResource Limits: cpu=1, memory=512Mi\nResource Requests: cpu=500m, memory=256Mi\nname: quarkus-perf-app-6d9f7b8c5-x2k4q"
+    },
+    {
+      "id": "call#2",
+      "server": "kubernetes",
+      "tool": "events_list",
+      "args": {
+        "namespace": "quarkus-bench",
+        "fieldSelector": "involvedObject.name=quarkus-perf-app-6d9f7b8c5-x2k4q"
+      },
+      "result": "[Normal] 2026-12-09T09:10:02Z: Started - Started container quarkus-perf-container"
+    },
+    {
+      "id": "call#3",
+      "server": "kubernetes",
+      "tool": "pods_log",
+      "args": {
+        "name": "quarkus-perf-app-6d9f7b8c5-x2k4q",
+        "namespace": "quarkus-bench",
+        "container": "quarkus-perf-container",
+        "previous": "false",
+        "tailLines": "25"
+      },
+      "result": "2026-12-09T09:58:41Z WARN  [jvm.gc] G1 Evacuation Pause (young) exceeded target pause time (310ms); heap near limit (468MB/512MB)"
+    },
+    {
+      "id": "call#4",
+      "server": "prometheus",
+      "tool": "query",
+      "args": {
+        "query": "container_memory_working_set_bytes{namespace=\"quarkus-bench\",pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\",container=\"quarkus-perf-container\"}",
+        "timestamp": "2026-12-09T09:58:41Z"
+      },
+      "result": "container_memory_working_set_bytes{pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\"} => 522190848 @[1796810321]"
+    },
+    {
+      "id": "call#5",
+      "server": "prometheus",
+      "tool": "range_query",
+      "args": {
+        "query": "container_memory_working_set_bytes{...}",
+        "start_time": "2026-12-09T09:43:41Z",
+        "end_time": "2026-12-09T09:58:41Z",
+        "step": "60s"
+      },
+      "result": "container_memory_working_set_bytes{pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\"} => 301989888 @[1796809421] ... 522190848 @[1796810321] (monotonically rising)"
+    },
+    {
+      "id": "call#6",
+      "server": "async-profiler",
+      "tool": "list_profiled_pods",
+      "args": {},
+      "result": "[{\"podName\": \"quarkus-perf-app-6d9f7b8c5-x2k4q\", \"namespace\": \"quarkus-bench\", \"latestRecordingId\": \"rec-42\", \"profilerStatus\": \"RUNNING\"}]"
+    },
+    {
+      "id": "call#7",
+      "server": "async-profiler",
+      "tool": "get_jvm_statistics",
+      "args": {
+        "pod_name": "quarkus-perf-app-6d9f7b8c5-x2k4q"
+      },
+      "result": "{\"heapUsedMb\":468,\"heapMaxMb\":512,\"heapUtilisationPct\":91.4,\"gcPauseTimeMs\":310,\"gcCollections\":212,\"liveThreads\":48}"
+    },
+    {
+      "id": "call#8",
+      "server": "async-profiler",
+      "tool": "get_flame_graph",
+      "args": {
+        "recording_id": "rec-42",
+        "format": "json"
+      },
+      "result": "root value=1000; com.example.cache.OrderCache.put value=340 (34% of samples)"
+    }
+  ]
+}

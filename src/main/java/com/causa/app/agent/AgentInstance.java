@@ -219,7 +219,13 @@ public final class AgentInstance {
     static String stripFence(String text) {
         String t = text.strip();
         Matcher m = FENCE.matcher(t);
-        return m.find() ? m.group(1).strip() : t;
+        if (m.find()) {
+            return m.group(1).strip();
+        }
+        // Models often narrate before the JSON after a tool loop ("All evidence collected. ..."): keep the outermost {...}
+        int start = t.indexOf('{');
+        int end = t.lastIndexOf('}');
+        return !t.startsWith("{") && start >= 0 && end > start ? t.substring(start, end + 1) : t;
     }
 
     private static List<String> errors(JsonSchema schema, JsonNode node) {

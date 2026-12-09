@@ -1,0 +1,66 @@
+# Diagnosis agent: root cause analysis of a Java/Kubernetes memory alert.
+# Behaviour is ported from Causa's diagnosis flow (DiagnosticServiceImpl -> McpRegistry -> RcaPromptBuilder ->
+# PromptSender -> RcaValidator). Differences: the agent fetches its own evidence through MCP tools (it is not
+# pre-collected), and input/output use this project's schemas. The orchestrator creates the GitHub issue.
+# Rule: no secret values in this file. LLM credentials live in application.properties (causa.llm.providers.*).
+apiVersion: causa/v1
+id: diagnosis-agent
+version: 1.0.0
+description: Diagnoses a Java pod memory alert (OOM kill, GC pressure) from Kubernetes, Prometheus and Jafra async-profiler evidence and returns a root cause analysis.
+
+capabilities: [diagnose]
+trigger: { type: alert }
+
+llm:
+  provider: vertex                    # defined in application.properties: causa.llm.providers.vertex.*
+  model: claude-sonnet-4-6
+  temperature: 0.1                    # Causa default (causa.llm.temperature)
+  max_tool_iterations: 12
+
+prompts:
+  system: prompts/system.md
+  task:   prompts/task.md
+
+skills: [kubernetes-diagnostics, prometheus-diagnostics, async-profiler-diagnostics]
+
+# Read-only. The same tools Causa's mcp-developer-default.json calls (pods_get, events_list, pods_log,
+# query, range_query and the async-profiler tools). Everything else is denied by default.
+mcp:
+  servers: [kubernetes, prometheus, async-profiler]
+  allow_tools:
+    - "kubernetes.pods_get"
+    - "kubernetes.pods_log"
+    - "kubernetes.events_list"
+    - "prometheus.query"
+    - "prometheus.range_query"
+    - "async-profiler.list_profiled_pods"
+    - "async-profiler.get_pod_jvm_status"
+    - "async-profiler.get_jvm_statistics"
+    - "async-profiler.get_recording"
+    - "async-profiler.get_recording_report"
+    - "async-profiler.get_jfr_summary"
+    - "async-profiler.get_flame_graph"
+  deny_tools: ["*delete*", "*exec*", "*apply*", "*create*", "*update*", "*patch*", "*scale*"]
+
+permissions: { network: [], filesystem: none, write: false }
+limits: { timeout: 300s, max_tool_calls: 25, max_result_bytes: 20000, max_tokens: 8192 }
+
+input:
+  schema: schemas/input.schema.json
+
+output:
+  schema: schemas/output.schema.json
+
+# Output validation, enforced by causa-app after the output schema check.
+# The engine runs EVERY listed ruleset on every output (the map key is only a label), so oom-killed.yml and
+# gc-pause.yml are kept as separate rulesets for reference but only the evidence ruleset is wired here.
+# See rulesets/README.md.
+validation:
+  evidence_source: trace
+  rulesets:
+    diagnosis-evidence: rulesets/diagnosis-evidence.yml
+  aggregation: RULE_BASED_PRIORITY
+  thresholds: { supported: 0.7, partial: 0.4 }
+  gate: { on_unsupported: block, on_partial: draft, on_inconclusive: draft }   # on_contradicted defaults to block
+
+evals: evals/
