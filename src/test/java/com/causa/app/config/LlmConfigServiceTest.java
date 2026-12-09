@@ -116,6 +116,29 @@ class LlmConfigServiceTest {
     }
 
     @Test
+    void failedSaveKeepsThePreviousActiveProvider() {
+        // save() fails only for the new provider, after deactivateAll() already ran
+        InMemoryLlmConfigRepository failing = new InMemoryLlmConfigRepository() {
+            @Override
+            public LlmConfig save(LlmConfig config) {
+                if (config.getProvider() == ConfigConstants.LlmProvider.ANTHROPIC && config.isActive()
+                        && findByProvider("ANTHROPIC").isEmpty()) {
+                    throw new IllegalStateException("simulated save failure");
+                }
+                return super.save(config);
+            }
+        };
+        LlmConfigCache failingCache = new LlmConfigCache(failing);
+        LlmConfigServiceImpl svc = new LlmConfigServiceImpl(failing, failingCache, new ConfigRequestValidator());
+        svc.upsert("vertex_ai", apiKeyRequest(true));
+
+        assertThrows(IllegalStateException.class, () -> svc.upsert("anthropic", apiKeyRequest(true)));
+
+        assertTrue(failing.findByProvider("VERTEX_AI").orElseThrow().isActive());
+        assertEquals(1, failing.findAll().size());
+    }
+
+    @Test
     void concurrentActivationsLeaveExactlyOneProviderActive() throws Exception {
         String[] providers = {"bob", "anthropic", "vertex_ai"};
         for (int round = 0; round < 300; round++) {

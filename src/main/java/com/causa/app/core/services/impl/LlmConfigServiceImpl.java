@@ -103,7 +103,11 @@ public class LlmConfigServiceImpl implements LlmConfigService {
         LlmConfig saved;
         writeLock.lock();
         try {
+            // mvp_demo's @Transactional rolled back deactivateAll() if save() failed.
+            // Without it, remember the active config so it can be put back on failure.
+            LlmConfig previousActive = null;
             if (Boolean.TRUE.equals(request.getIsActive())) {
+                previousActive = repository.findActive().orElse(null);
                 repository.deactivateAll();
             }
 
@@ -120,7 +124,14 @@ public class LlmConfigServiceImpl implements LlmConfigService {
                 .additionalConfig(request.getAdditionalConfig())
                 .build();
 
-            saved = repository.save(toSave);
+            try {
+                saved = repository.save(toSave);
+            } catch (RuntimeException e) {
+                if (previousActive != null) {
+                    repository.save(previousActive);
+                }
+                throw e;
+            }
 
             // Refresh cache immediately so subsequent reads (e.g. listAll, getActive) are consistent
             cache.refresh();
