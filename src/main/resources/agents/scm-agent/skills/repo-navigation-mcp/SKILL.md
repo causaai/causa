@@ -1,6 +1,6 @@
 ---
 name: repo-navigation-mcp
-description: Explore a repository through GitHub MCP without a shell, letting the observed signals guide where to look.
+description: Explore a repository through GitHub MCP without a shell, building inventories of deployment variants, switches and sizing.
 ---
 
 # Navigating a repository through GitHub MCP
@@ -20,14 +20,17 @@ An empty result never proves absence. Fall back to listing and reading.
 ## Method
 1. **Map the whole repository first.** List the root, then walk the source tree breadth-first until you know every
    source package/module and what it is for. Listings are cheap; do not skip packages because their names look unrelated.
-2. **Find the runtime and deployment configuration**: application config files, and deployment manifests
-   (Kubernetes YAML, Helm charts/values, Dockerfiles, compose files). Manifests are where temporary mitigations are
-   applied (resource limits/requests, replicas, env vars) and where the platform's behaviour is defined
-   (probes and their periods, schedules), which often explains timing signals.
-3. **Use the signals to choose files.** Match exact log text, cadence, thread names and counts to code that could
-   produce them. Consider every entry point: request handlers, scheduled/background jobs, platform-invoked hooks
-   such as health checks, and startup code.
-4. **Read candidates fully.** When you find the defect pattern, check the other files you explored for the same pattern.
-5. Budget: at most 20 file/directory reads for exploration. Do not re-read a file, except the mandatory re-read from
-   the fix branch right before committing.
-6. After reading, record NOTES: `file → relevant lines → verdict (explains signal X / same defect / clean)`.
+2. **Find every deployment variant and runtime config**: application config files, Kubernetes manifests (all of them,
+   in every directory), overlays, Helm charts/values, Dockerfiles, compose files, and run/start scripts. Several files
+   may deploy the same workload with different settings (e.g. a baseline and a test scenario). Read each one that could
+   deploy the affected workload.
+3. **Build the inventories** (NOTES):
+   - deployment variants: `file → namespace / workload → matches the affected workload? (why)`
+   - switches and sizing: `setting → value in each variant` (fault-injection/feature switches, heap flags, memory
+     limits/requests, thread/connection pool sizes, probe periods and thresholds, replicas)
+4. **Use the signals to choose source files.** Match exact log text, cadence, thread names and counts to code that
+   could produce them. Consider every entry point: request handlers, scheduled/background jobs, platform-invoked
+   hooks such as health checks, and startup code. For each switch, read the code it controls.
+5. **Read candidates fully.** When you find a defect pattern, check every other source file that uses the same API.
+6. Budget: at most 25 file/directory reads for P3–P5. Do not re-read a file, except the re-read from the fix branch
+   before committing and the P8 review.

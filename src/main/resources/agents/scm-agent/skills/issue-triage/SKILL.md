@@ -12,8 +12,12 @@ description: Read an issue / RCA critically, separating observed signals from hy
 - If comments might add facts (e.g. "this was already fixed"), `method: "get_comments"` is allowed. Skip it otherwise.
 
 ## How to read an RCA
-The RCA was produced from logs, metrics, events and pod state, **without the source code**. Split it into three lists:
+The RCA was produced from logs, metrics, events, JFR and pod state, **without the source code or the repository's
+configuration**. Split it into four parts:
 
+0. **Final symptom**: the outcome that must stop (e.g. OOM kill / possible OOM kill, restart loop, latency, error
+   rate). It drives the symptom pass, which looks beyond the RCA's explanation. Also note the affected workload's
+   identifiers (namespace, workload, container, limits) so you can match deployment files to it.
 1. **Observed signals** (facts, high weight): exact log messages and logger names, counts per occurrence, timing and
    cadence (e.g. "every N seconds"), thread names, error codes, resource limits/requests, restart counts.
    Quote them exactly; they are what the code must reproduce.

@@ -4,7 +4,7 @@
 # (${GITHUB_TOKEN}). This file holds no secrets.
 apiVersion: causa/v1
 id: scm-agent
-version: 1.2.0
+version: 1.3.0
 description: Treats a GitHub issue / RCA as a lead, verifies the real cause in the code, commits permanent and temporary fixes (with explanatory comments) on a diag-named branch, opens a PR, checks CI and reports back.
 
 capabilities: [scm-fix, pull-request]
@@ -12,7 +12,7 @@ trigger: { type: manual }
 
 llm:
   provider: vertex
-  model: claude-sonnet-4-6
+  model: claude-opus-4-6
   temperature: 0.1
   max_tool_iterations: 60             # model turns that request tools (one turn may request several calls)
 
@@ -20,7 +20,7 @@ prompts:
   system: prompts/system.md
   task:   prompts/task.md
 
-skills: [issue-triage, repo-navigation-mcp, pr-authoring, ci-check]
+skills: [issue-triage, repo-navigation-mcp, symptom-analysis, pr-authoring, ci-check]
 
 # Tool permissions (enforced by causa-app, default deny). Names are "<server>.<tool>" as advertised by the
 # GitHub MCP server (toolsets repos, issues, pull_requests, actions). Writes are limited to: create a branch,
@@ -56,7 +56,7 @@ mcp:
 
 permissions: { network: [], filesystem: none, write: true }
 # max_result_bytes must fit the largest file the agent reads (an RCA issue body alone is ~25 KB).
-# Exploration budget is 20 reads; max_tokens must fit a push_files call carrying several complete files.
+# Read budget (prompt-enforced): 25 for exploration + 6 for the review scan; max_tokens must fit a push_files call carrying several complete files.
 limits: { timeout: 900s, max_tool_calls: 90, max_result_bytes: 60000, max_tokens: 32000 }
 
 input:

@@ -8,12 +8,18 @@ the GitHub MCP server: no shell and no clone. Claude reads the repo through MCP,
 |---|---|---|
 | P1 | Read the issue, extract `diag_id`, root cause, suggested fixes; non-actionable issue → `FAILED` | none |
 | P2 | `retry=0`: an open PR for this issue already exists → `SUCCESS` with that `pr_url` | none |
-| P3–P4 | Map the repo incl. config and manifests (≤20 reads); trace every observed signal to code (the RCA is a lead, not the truth); no explanation found → `FAILED` | none |
-| P5 | Create `causa/fix-<diag_id>` from `base_branch` (`-r2`, `-r3`… if it exists) | branch |
-| P6 | Commit 1 = permanent fix, commit 2 = in-repo temporary mitigations (e.g. manifest resources); every change carries a `Causa fix / Causa temporary mitigation (<diag_id>)` comment explaining why (`create_pr=false` stops here → `SUCCESS`, `pr_url: null`) | commits |
-| P7 | Open the PR (`Fixes #n`, root cause, changes, assessment of suggestions) → `SUCCESS` regardless of tests | PR |
-| P8 | Poll GitHub Actions up to `ci_max_polls` times → `tests_passed` `YES` / `NO` / `NA` | none |
-| P9 | If `tests_passed` is `YES`: comment on the issue with the PR link | comment |
+| P3 | Map the whole repo: every source package, runtime config, **all** deployment variants (manifests, overlays, scripts); inventories of variants and of switches/sizing per variant | none |
+| P4 | Lead pass: trace each RCA signal to an exact `file:line`/key with matching numbers (period, count); rule out ≥2 alternatives; check every file using the defect pattern; unmatched → UNEXPLAINED | none |
+| P5 | Symptom pass: everything in the repo that can cause the final symptom (memory growth, heap vs limit, pools, switches in every variant); classify **fix now / flag / ruled out** (25 reads for P3–P5). Nothing explains it → `FAILED` | none |
+| P6 | Create `causa/fix-<diag_id>` from `base_branch` (`-r2`, `-r3`… if it exists) | branch |
+| P7 | Commit 1 = permanent fixes (code, and config such as an enabled switch that explains the symptom), commit 2 = temporary mitigations in every affected variant; each change has a `Causa fix / Causa temporary mitigation (<diag_id>)` comment | commits |
+| P8 | Review scan: all variants updated, touched files consistent, no contradicting config (≤6 reads; extra commit if a gap is found). `create_pr=false` stops here → `SUCCESS`, `pr_url: null` | commit (if needed) |
+| P9 | Open the PR: evidence table, classification, "Other possible causes of \<symptom\> (not in the RCA)", deployment variants, review scan → `SUCCESS` regardless of tests | PR |
+| P10 | Poll GitHub Actions up to `ci_max_polls` times → `tests_passed` `YES` / `NO` / `NA` | none |
+| P11 | If `tests_passed` is `YES`: comment on the issue with the PR link | comment |
+
+Fault-injection switches: never deleted from code; one that is enabled in this repo's config and explains the symptom is
+turned off there (permanent fix); one that is off in the repo is flagged ("check the live environment for overrides").
 
 ## Output
 ```json

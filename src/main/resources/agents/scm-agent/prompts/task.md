@@ -1,6 +1,6 @@
 ---
 id: task
-version: 1.2.0
+version: 1.3.0
 inputs: [repository_url, issue_url, base_branch, create_pr, retry, ci_max_polls]
 output_schema: ../schemas/output.schema.json
 ---
@@ -18,12 +18,14 @@ Investigate the problem described in the GitHub issue below, fix it, and report 
 
 Derive `owner` and `repo` from the repository URL (drop a trailing `.git`) and the issue number from the issue URL.
 Work through the phases in order. A phase marked STOP ends the run: go straight to the final JSON.
+**Read budget:** at most **25** file/directory reads for P3–P5 (the issue does not count), plus up to 6 for the P8 review.
 
 ## P1: Read and validate the issue  (skill: issue-triage)
 1. `github__issue_read` with `method: "get"`.
 2. Extract `diag_id`: the `"id": "diag_..."` value from the diagnosis JSON in the issue body. If there is none, use `issue-<number>`.
-3. Separate **observed signals** (exact messages, counts, cadence, threads, limits, restarts) from the RCA's
-   **hypotheses** (root cause, suspected component) and its **suggested fixes** (each one temporary or permanent).
+3. Write down: the **final symptom**, the **observed signals** (exact), the RCA's **hypotheses**, and its
+   **suggested fixes** (each one temporary, permanent or not-in-repo). Also note identifiers of the affected workload
+   (namespace, workload/container name, limits).
 4. Decide whether the issue is actionable (a concrete malfunction with observable signals). If not: `FAILED`. STOP.
 
 ## P2: Check for an existing PR  (only when retry = 0)
@@ -33,47 +35,62 @@ Work through the phases in order. A phase marked STOP ends the run: go straight 
 - retry = 1: skip this check. You will always create a new branch and PR.
 
 ## P3: Explore the repository  (skill: repo-navigation-mcp)
-Map the repository from its root: stack, source layout, runtime configuration, and deployment manifests.
-Let the signals guide you, not the RCA's guess of where the problem is. Budget: at most **20** file/directory reads
-for P3+P4, excluding the issue.
+Map the repository from its root: stack, every source package, runtime configuration, and **all** deployment
+variants (manifests, overlays, Helm values, Dockerfiles, compose files, run scripts). Build two inventories in NOTES:
+- **Deployment variants**: each file, what it deploys (namespace, workload), and whether it matches the affected workload.
+- **Switches and sizing**: every fault-injection/feature switch and every memory/thread/pool/heap setting, with its
+  value in each variant.
 
-## P4: Find the cause(s) in the code
-1. For each key signal, find the code or configuration that produces it **exactly**: what triggers it, how often,
-   on which threads, with which counts. Include everything that runs periodically or is invoked by the platform
-   (schedulers, timers, health/readiness/liveness checks, startup hooks), not only request handlers.
-2. Look for every occurrence of the defect pattern in the files you have explored, not only the first one.
-3. Write a NOTES table: `signal → explained by <file:line / config> → confidence`. The RCA's hypothesis is right only
-   if the code confirms it.
-4. Identify the temporary mitigations from the RCA whose configuration exists in this repository (e.g. resource
-   limits in manifests).
-If no code or configuration explains the main signal: `FAILED`, no writes. STOP.
+## P4: Lead pass: trace the RCA's signals  (evidence rules in the system prompt)
+1. For each observed signal, find the exact `file:line` / config key that produces it, with numbers that match
+   (period, count, threads).
+2. For the main signal, name at least two other possible sources and rule each out.
+3. Check every file that uses the same defect pattern.
+4. NOTES table: `signal → produced by <file:line / key> → numbers match? → confidence`. Mark unmatched rows UNEXPLAINED
+   and keep searching.
 
-## P5: Create the branch  (skill: pr-authoring)
+## P5: Symptom pass: what else can cause the final symptom?  (skill: symptom-analysis)
+Independently of the RCA, list every mechanism in this repository that can produce the final symptom. For each
+switch, read the code behind it. Then classify every finding from P4 and P5 as **fix now**, **flag**, or
+**ruled out** (with reasons), and plan the changes:
+- permanent fixes (code, and config such as switches enabled in this repo's config that explain the symptom)
+- temporary mitigations (RCA suggestions whose config lives here), for **every** affected variant.
+If nothing in code or configuration explains the final symptom or the main signal: `FAILED`, no writes. STOP.
+
+## P6: Create the branch  (skill: pr-authoring)
 Branch name `causa/fix-<diag_id>`. Create it with `github__create_branch` from `{{base_branch}}`.
 If the branch already exists (possible when retry = 1), append `-r2`, `-r3`, … until creation succeeds
 (check with `github__list_branches` if needed). If creation is refused for any other reason: `FAILED`. STOP.
 
-## P6: Commit the fixes
+## P7: Commit the fixes
 Re-read each file you will change from the NEW branch (`ref: "refs/heads/<branch>"`) so you edit its exact current
 content. Then commit with `github__push_files` on the new branch:
-1. **Commit 1, permanent fix**: all code/config changes that fix the cause(s), each change with a
-   `Causa fix (<diag_id>)` comment explaining why.
-2. **Commit 2, temporary mitigation** (only if any apply): the in-repo mitigation changes, each with a
+1. **Commit 1, permanent fix**: all "fix now" permanent changes, each with a `Causa fix (<diag_id>)` comment.
+2. **Commit 2, temporary mitigation** (only if any apply): in every affected variant, each change with a
    `Causa temporary mitigation (<diag_id>)` comment.
 Remember the SHA of the last commit (if a result has none, use `github__list_commits` on the branch, `perPage: 1`).
+
+## P8: Review scan  (before the PR)
+Using your inventories and, if needed, up to 6 reads from the branch:
+- every variant with the same problematic setting was updated (or deliberately left, with a reason)
+- the touched files are consistent: imports present, comments present, behaviour otherwise unchanged
+- nothing else in the deployment config contradicts the fix (e.g. another file re-enabling a switch you turned off,
+  a limit that conflicts with the new heap setting)
+If the scan finds a gap, fix it with one more `github__push_files` commit on the branch.
 If create_pr = false: `SUCCESS`, `pr_url: null`, `tests_passed: "NA"`. STOP.
 
-## P7: Open the pull request  (skill: pr-authoring)
-`github__create_pull_request` with head = the new branch, base = `{{base_branch}}`, and the title and body from the skill.
-The body must contain the issue URL and `Fixes #<number>`, and the signal → code evidence table.
-From here on the status is `SUCCESS`, whatever the CI result.
+## P9: Open the pull request  (skill: pr-authoring)
+`github__create_pull_request` with head = the new branch, base = `{{base_branch}}`, and the title and body from the
+skill, including the evidence table, the classification of all findings, the section
+"Other possible causes of <symptom> (not in the RCA)", and the review-scan result.
+The body must contain the issue URL and `Fixes #<number>`. From here on the status is `SUCCESS`, whatever the CI result.
 
-## P8: Check CI  (skill: ci-check)
+## P10: Check CI  (skill: ci-check)
 Only if ci_max_polls > 0; otherwise `tests_passed: "NA"`. Check GitHub Actions for the PR's head commit, polling at
 most {{ci_max_polls}} times: `YES` (all runs succeeded), `NO` (a run failed), or `NA` (no workflows in the repo, or
 still running after the last poll).
 
-## P9: Comment on the issue
+## P11: Comment on the issue
 Only when `tests_passed` is `YES`: `github__add_issue_comment` on the issue, saying the fix PR is open (link) and that
 CI checks are passing (link the run).
 

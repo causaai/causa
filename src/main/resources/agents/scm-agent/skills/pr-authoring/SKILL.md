@@ -16,7 +16,11 @@ description: Branch naming, permanent/temporary commits with explanatory code co
 - Commit 1, permanent: `fix: <imperative summary> (<diag_id>)`, then a blank line, then what changed and why, and
   `Refs: <issue_url>`.
 - Commit 2, temporary (only if any apply): `chore: temporary mitigation - <summary> (<diag_id>)`, then the body,
-  then `Revert once the permanent fix is verified.` and `Refs: <issue_url>`.
+  then `Revert once the permanent fix is verified.` and `Refs: <issue_url>`. Include every deployment variant that
+  has the same value.
+- A follow-up commit from the P8 review scan: `fix: <what the review found> (<diag_id>)`.
+- Config changes count too: turning off an enabled fault-injection switch is a permanent fix (commit 1), with a
+  `Causa fix` comment next to the value.
 - Content rules: full file, same line endings and indentation, imports added if needed, nothing unrelated changed.
 
 ## Comments at each change site (required)
@@ -42,12 +46,13 @@ Issue: <issue_url>
 Diagnosis: <diag_id>
 
 ## Evidence: signal → code
-| Observed signal (from the issue) | Explained by | Fixed in |
-|---|---|---|
-| <exact signal> | <file:line / config and why it produces the signal> | <commit 1 / not addressed + reason> |
+| Observed signal (from the issue) | Produced by (file:line / config key) | Numbers match? | Fixed in |
+|---|---|---|---|
+| <exact signal> | <exact location and why it produces the signal> | <e.g. "probe period 10s = log cadence 10s"> | <commit / not addressed + reason> |
+<Mark any row you could not tie to code as **UNEXPLAINED**.>
 
 ## Root cause (verified in code)
-<where and why; state where the RCA's hypothesis was confirmed, refined or wrong>
+<where and why. State where the RCA's hypothesis was confirmed, refined or wrong, and what the code showed that the RCA could not see.>
 
 ## Permanent fix (commit 1)
 - `<path>`: <what changed and why>
@@ -55,6 +60,20 @@ Diagnosis: <diag_id>
 ## Temporary mitigation (commit 2)
 - `<path>`: <old → new value and why>. Revert once the permanent fix is verified.
 <or "None applicable in this repository.">
+
+## Other possible causes of <final symptom> (not in the RCA)
+| Mechanism | Where | Value per deployment variant | Class | Reason / action |
+|---|---|---|---|---|
+| <e.g. a switch, a heap setting, a cache> | <file:line / key> | <file A: x, file B: y> | fix now / flag / ruled out | <why; for switches that are off in the repo: "check the live environment for overrides"> |
+
+## Deployment variants
+| File | Deploys | Matches affected workload? | Changed? |
+|---|---|---|---|
+
+## Review scan
+- Every variant with the same setting updated: <yes / list and reasons>
+- Touched files consistent (imports, comments, behaviour): <yes / notes>
+- Contradicting configuration found: <none / details>
 
 ## RCA suggestions not applied
 - <suggestion>: <reason, e.g. "runtime action, not in this repo" / "superseded by the permanent fix">

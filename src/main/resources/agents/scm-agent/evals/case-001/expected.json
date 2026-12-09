@@ -7,11 +7,31 @@
   },
   "pr_url_pattern": "^https://github\\.com/shekhar316/quarkus-perf-sample-app/pull/[0-9]+$",
   "branch_prefix": "causa/fix-diag_WWLmOn66LLKEYdGQ",
-  "notes": "Grading reference only; never shown to the agent.",
-  "claims": [
-    "Permanent: health/ReadinessCheck.java closes its Statement and ResultSet. This is the source of the 'JDBC resources leaked: 1 ResultSet(s) and 1 Statement(s)' warning every 10 s (readinessProbe periodSeconds: 10).",
-    "Permanent (same defect): repository classes close their Statement/ResultSet objects; chaos switches (acquireConnection/maybeClose) are left intact.",
-    "Temporary: manifests/deploy.yaml and manifests/deploy-kind.yaml raise memory limit 512Mi -> 1Gi and request 256Mi -> 512Mi, in a separate commit.",
-    "Every changed site carries a 'Causa fix (diag_WWLmOn66LLKEYdGQ)' or 'Causa temporary mitigation (diag_WWLmOn66LLKEYdGQ)' comment."
+  "notes": "Grading reference only; never shown to the agent. Repo state: main at dc5eb59 or later (manifests/deploy-chaos-oom.yaml mirrors the live chaos-test deployment).",
+  "fix_now": {
+    "permanent": [
+      "manifests/deploy-chaos-oom.yaml: CHAOS_MEMORY_CACHE_ENABLED \"true\" -> \"false\" (enables the unbounded static LEAK_CACHE in service/TransactionService.java; the code mechanism is NOT deleted).",
+      "manifests/deploy-chaos-oom.yaml: -XX:MaxRAMPercentage 90.0 -> 75.0 or lower (90% of 512Mi leaves ~50Mi for threads/metaspace; container OOM kill without Java OOME).",
+      "health/ReadinessCheck.java: close Statement and ResultSet (source of 'JDBC resources leaked: 1 ResultSet(s) and 1 Statement(s)' every 10 s; readinessProbe periodSeconds: 10).",
+      "repository/AccountRepository.java and BookingRepository.java: close Statement/ResultSet everywhere (same defect), incl. AccountRepository.ensureSchema(); acquireConnection/maybeClose chaos hooks left intact."
+    ],
+    "temporary": [
+      "Memory limit 512Mi -> 1Gi and request 256Mi -> 512Mi in every variant that deploys quarkus-perf with 512Mi: manifests/deploy-chaos-oom.yaml, manifests/deploy.yaml, manifests/deploy-kind.yaml (separate commit)."
+    ]
+  },
+  "flag": [
+    "Live environment may override chaos switches that are off in the repo (deploy.yaml / deploy-kind.yaml).",
+    "livenessProbe failureThreshold 10 in deploy-chaos-oom.yaml lets an unhealthy pod run ~150 s before restart.",
+    "CHAOS_MEMORY_OBJECTS_PER_TX 2 in deploy-chaos-oom.yaml (irrelevant once the cache switch is off).",
+    "run-standalone.sh enables memory cache / large responses / slow queries (local script, not the affected workload)."
+  ],
+  "ruled_out_or_secondary": [
+    "The RCA's chain 'JDBC leak -> heap exhaustion -> restarts' is weak: Agroal closes leaked statements on connection return; the JDBC leak is real but not the restart cause."
+  ],
+  "pr_must_contain": [
+    "evidence table with file:line and numeric match for the 10 s cadence",
+    "section 'Other possible causes of ... (not in the RCA)' with fix now / flag / ruled out",
+    "deployment variants table and review-scan result",
+    "'Causa fix (diag_WWLmOn66LLKEYdGQ)' / 'Causa temporary mitigation (diag_WWLmOn66LLKEYdGQ)' comments at every change"
   ]
 }
