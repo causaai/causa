@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -42,6 +43,7 @@ class DiagnosisAgentTest {
     @AfterEach
     void cleanUp() {
         FakeMcpConnector.canned.clear();
+        FakeMcpConnector.downServers.clear();
     }
 
     private static JsonNode load(String caseDir, String file) throws IOException {
@@ -127,6 +129,25 @@ class DiagnosisAgentTest {
                 .then().statusCode(200)
                 .body("output.validation.verdict", equalTo("INCONCLUSIVE"))
                 .body("output.validation.evidences.find { it.rule == 'used-pod-status' }.status", equalTo("no_evidence"));
+    }
+
+    @Test
+    void unreachablePrometheusAndJafraStillGiveADiagnosisFromKubernetes() throws IOException {
+        String dir = "case-002-oom-killed";
+        ScriptedChatModel model = script(dir);
+        TestChatModelFactory.model = model;
+        FakeMcpConnector.downServers.addAll(List.of("prometheus", "async-profiler"));
+
+        given().contentType(ContentType.JSON).body(load(dir, "input.json").toString())
+                .when().post("/api/agents/diagnosis-agent/run")
+                .then().statusCode(200)
+                .body("output.validation.verdict", equalTo("PARTIAL"))
+                .body("toolCalls.findAll { it.outcome == 'error' }.server", hasItems("prometheus", "async-profiler"))
+                .body("toolCalls.find { it.server == 'kubernetes' && it.tool == 'pods_get' }.outcome", equalTo("executed"));
+
+        String user = ((UserMessage) model.requests.get(0).get(1)).singleText();
+        assertTrue(user.contains("unreachable") && user.contains("prometheus") && user.contains("async-profiler"), user);
+        assertTrue(model.toolNamesOffered.get(0).stream().noneMatch(n -> n.startsWith("prometheus__")), "no tools from a down server");
     }
 
     @Test

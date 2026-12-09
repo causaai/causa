@@ -109,6 +109,11 @@ public final class AgentInstance {
 
         ToolSet tools = newToolSet();
         List<ToolSpecification> visible = servers.isEmpty() ? List.of() : tools.visibleTools();
+        if (!tools.unavailableServers().isEmpty()) {
+            messages.set(1, UserMessage.from(task + "\n\n# Unavailable sources\nThese MCP servers were unreachable at the start of this run: "
+                    + String.join(", ", tools.unavailableServers())
+                    + ". Treat their signals as missing: name them in `llm_notes` and `solution_alerts` and keep the confidence at or below 0.85."));
+        }
         int toolRounds = 0;
 
         List<String> lastErrors = List.of();

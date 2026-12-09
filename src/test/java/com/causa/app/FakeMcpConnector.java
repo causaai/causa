@@ -20,12 +20,14 @@ public class FakeMcpConnector implements McpConnector {
 
     public static final List<String> received = new CopyOnWriteArrayList<>();
     public static volatile boolean down = false;
+    /** Servers that are unreachable while the others still answer. */
+    public static final java.util.Set<String> downServers = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Canned results keyed by "server.tool". A tool without an entry keeps the sample-server behaviour. */
     public static final java.util.Map<String, String> canned = new java.util.concurrent.ConcurrentHashMap<>();
 
     @Override
     public List<ToolSpecification> listTools(String server) {
-        if (down) {
+        if (down || downServers.contains(server)) {
             throw new McpUnavailableException("Cannot connect to MCP server '" + server + "'");
         }
         java.util.List<String> names = new java.util.ArrayList<>(
@@ -38,7 +40,7 @@ public class FakeMcpConnector implements McpConnector {
 
     @Override
     public ToolResult callTool(String server, String tool, String argumentsJson) {
-        if (down) {
+        if (down || downServers.contains(server)) {
             throw new McpUnavailableException("Cannot connect to MCP server '" + server + "'");
         }
         received.add(server + "." + tool + " " + argumentsJson);
