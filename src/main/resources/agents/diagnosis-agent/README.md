@@ -34,6 +34,9 @@ evals/                          2 recorded cases: input, trace, scripted LLM tur
 2. Reads `output.validation.verdict` / `action`. Open the GitHub issue unless the action is `block`; label it for review when it is `draft`.
 3. Passes the diagnosis and the issue to the SCM agent.
 
+## Sample request and response
+`evals/live-oom-killed/input.json` is a request and `evals/live-oom-killed/output.json` is the full, unedited response of a live run on the `kind-causa-rca` cluster (pod `quarkus-perf`, OOMKilled). Only the long tool results in `toolCalls[].result` are shortened. The response has `output` (the RCA plus `output.validation`), `attempts`, `toolCalls` and a top-level `validation`. Read `output.validation`.
+
 ## Validation
 The engine evaluates every listed ruleset on every output and has no switch on `anomaly_type`. Causa's `oom-killed.yml` has a required rule "exit code 137 or OOMKilled", which would fail every GC diagnosis, and Causa's rules read signals (`heap.after.gc.ratio`) that this engine does not extract. They are kept in `rulesets/reference/` and are not loaded.
 

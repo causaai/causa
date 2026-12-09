@@ -1,0 +1,409 @@
+{
+  "agentId": "diagnosis-agent",
+  "agentVersion": "1.0.0",
+  "output": {
+    "issue_title": "quarkus-perf OOMKilled repeatedly: intentional memory leak in TransactionService",
+    "issue_summary": "The application was repeatedly killed by the operating system because it ran out of memory, caused by a deliberate memory leak in the transaction handling code that continuously accumulated data without ever releasing it.",
+    "issue_description": "The application kept crashing and restarting because it was storing more and more data in memory with every transaction it processed, never freeing that memory. On top of that, every HTTP response was being artificially padded with 256 KB of extra data, further inflating memory usage. Database connections were also being left open and not properly closed after each request. Together, these three problems caused the application to exhaust its memory allowance within minutes of starting, forcing the system to kill and restart it — a cycle that has now happened at least four times.",
+    "technical_description": "The container `quarkus-perf` is configured with a 512 MiB memory limit and uses `-XX:MaxRAMPercentage=75.0`, giving the JVM a maximum heap of approximately 384 MiB. The JFR summary shows the JVM heap max is set to ~1.98 GiB (heap_max_b: 2,074,083,328 bytes), which far exceeds the 512 MiB container limit — meaning the kernel will OOMKill the container before the JVM's own OOM handler can fire. The previous container's logs (timestamped 2026-12-05T08:45:09Z, seconds before the OOMKill at 08:45:09) show `TransactionService` explicitly logging a chaos memory leak: a static cache growing at 64 KB per transaction, reaching 2,267 entries and ~145 MB of heap allocated by the time of the kill. Simultaneously, `ResponsePaddingService` was padding every HTTP response with 256 KB, with total padding issued reaching 1,130 MB across the container's lifetime. The Agroal connection pool was also logging persistent JDBC resource leaks (ResultSet and Statement objects not closed) on every single request across multiple executor threads. The RSS at the time of the JFR snapshot was ~524 MiB (rss_b avg: 550,255,602 bytes), already exceeding the 512 MiB container limit. The JFR recording report confirms no GC pressure (GC pause ratio 0%, no Full GC events), meaning the OOM was driven purely by unbounded heap allocation, not GC inefficiency. The pod has restarted 4 times (restartCount: 4), with the last termination recorded as exitCode 137 / reason OOMKilled at 2026-12-05T08:45:09Z.",
+    "anomaly_type": "OOM_KILLED",
+    "root_cause": "The root trigger is a chaos-mode memory leak in `ai.causa.quarkusperf.service.TransactionService`, which caches 64 KB of data per transaction in a static, unbounded map (controlled by `CHAOS_MEMORY_CACHE_ENABLED`). This cache grew to 2,267 entries (~145 MB) within the ~40-second container lifetime before the kill. Concurrently, `ai.causa.quarkusperf.chaos.ResponsePaddingService` was appending 256 KB to every HTTP response (controlled by `CHAOS_HTTP_LARGE_RESPONSE_ENABLED`), generating 1,130 MB of total padding and keeping large byte arrays live in memory during request processing. The JVM heap ceiling was misconfigured: `-XX:MaxRAMPercentage=75.0` on a 512 MiB container should yield ~384 MiB max heap, but the JFR reports a heap_max of ~1.98 GiB, indicating the JVM is reading a much larger memory figure (likely the node's physical RAM rather than the cgroup limit), so the JVM never triggered its own OOM — the kernel's cgroup enforcer killed the process at exit code 137 when RSS exceeded 512 MiB. The JDBC resource leaks (unclosed ResultSets and Statements) compound the problem by holding native memory and preventing connection recycling, adding further memory pressure. The combination of these three chaos features causes memory to grow monotonically with each request, making OOMKill inevitable within minutes of startup regardless of restart attempts.",
+    "supporting_logs": [
+      "[CHAOS] Memory leak: cached 1 object(s) (64 KB) for correlationId=516b2dcd-b9c7-481a-a75f-d489e19f8865. Leak cache size: 2266 entries. Approx heap allocated: 145024 KB. Set CHAOS_MEMORY_CACHE_ENABLED=false to stop leaking.",
+      "[CHAOS] Memory leak: cached 1 object(s) (64 KB) for correlationId=9f2d1d9f-43c9-4fcb-ae5d-5df3d6902246. Leak cache size: 2267 entries. Approx heap allocated: 145088 KB. Set CHAOS_MEMORY_CACHE_ENABLED=false to stop leaking.",
+      "[CHAOS-HTTP] Response padded with 256 KB. Total padding issued: 1130 MB. Set CHAOS_HTTP_LARGE_RESPONSE_ENABLED=false to stop.",
+      "Datasource '<default>': JDBC resources leaked: 1 ResultSet(s) and 1 Statement(s)",
+      "Datasource '<default>': JDBC resources leaked: 0 ResultSet(s) and 1 Statement(s)"
+    ],
+    "evidences": [
+      "POD STATUS (kubernetes__pods_get): lastState.terminated.exitCode=137, reason=OOMKilled, finishedAt=2026-12-05T08:45:09Z — confirms kernel OOM kill",
+      "POD STATUS (kubernetes__pods_get): restartCount=4 — container has been OOMKilled at least 4 times",
+      "POD STATUS (kubernetes__pods_get): resources.limits.memory=512Mi, JAVA_OPTS_APPEND includes -XX:MaxRAMPercentage=75.0",
+      "JFR SUMMARY (async-profiler__get_jfr_summary): heap_max_b=2,074,083,328 bytes (~1.98 GiB) — JVM heap ceiling far exceeds the 512 MiB container limit, preventing in-process OOM handler from firing before kernel kill",
+      "JFR SUMMARY (async-profiler__get_jfr_summary): rss_b avg=550,255,602 bytes (~524 MiB) — RSS already exceeds the 512 MiB container memory limit",
+      "JFR SUMMARY (async-profiler__get_jfr_summary): heap used avg=182,907,616 bytes (~174 MiB), committed=269,484,032 bytes (~257 MiB) — heap itself within bounds but RSS (including off-heap, native, response buffers) is the killer",
+      "PREVIOUS CONTAINER LOGS (kubernetes__pods_log previous=true): TransactionService WARN at 2026-12-05T08:45:09Z — leak cache size 2,267 entries, approx heap allocated 145,088 KB (~141 MiB) from static cache alone",
+      "PREVIOUS CONTAINER LOGS (kubernetes__pods_log previous=true): ResponsePaddingService WARN at 2026-12-05T08:45:09Z — total HTTP response padding issued: 1,130 MB",
+      "PREVIOUS CONTAINER LOGS (kubernetes__pods_log previous=true): Agroal pool WARN — JDBC resources leaked (ResultSet and Statement) on every request across executor-thread-16, executor-thread-18, executor-thread-55, executor-thread-57",
+      "RECORDING REPORT (async-profiler__get_recording_report): GcPauseRatio score=0.0, HighGc score=0.0, FullGc score=0.0 — GC is not the cause; memory exhaustion is purely allocation-driven",
+      "RECORDING REPORT (async-profiler__get_recording_report): IncreasingLiveSet score=-1.0 (too few GC events to calculate) — confirms GC was not running frequently enough to reclaim the leaking memory",
+      "ASYNC PROFILER LIST (async-profiler__list_profiled_pods): pod quarkus-perf-67dbbbb5bd-jgjr6 profilerStatus=READY, latestRecordingId=profile-388.jfr",
+      "PROMETHEUS MEMORY (prometheus__query, prometheus__range_query): no data returned for the alert timestamp window — Prometheus metrics unavailable for this pod at alert time"
+    ],
+    "recommendations": [
+      {
+        "solution_type": "Immediate Mitigation",
+        "solution_title": "Disable chaos memory leak and response padding features immediately",
+        "solution_description": "Set the two chaos environment variables to `false` to stop the unbounded memory accumulation and oversized HTTP responses. This will halt the OOMKill cycle without requiring a code change or image rebuild.",
+        "implementation_notes": "1. Patch the deployment to disable both chaos flags:\n\n```\nkubectl set env deployment/<deployment-name> \\\n  CHAOS_MEMORY_CACHE_ENABLED=false \\\n  CHAOS_HTTP_LARGE_RESPONSE_ENABLED=false \\\n  -n <namespace>\n```\n\n2. Verify the rollout completes:\n```\nkubectl rollout status deployment/<deployment-name> -n <namespace>\n```\n\n3. Confirm the new pod is running without restarts:\n```\nkubectl get pod -n <namespace> -l app=quarkus-perf -w\n```\n\n4. Additionally, fix the JVM heap ceiling misconfiguration. The JVM is reading node RAM instead of the cgroup limit. Ensure `-XX:+UseContainerSupport` is effective (it is already set) and explicitly cap the heap:\n```\nkubectl set env deployment/<deployment-name> \\\n  JAVA_OPTS_APPEND=\"-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/dumps/heapdump.hprof\" \\\n  -n <namespace>\n```\nVerify the JVM picks up the correct max heap (~384 MiB for a 512 MiB limit) by checking startup logs for `-Xmx` or using:\n```\nkubectl exec -n <namespace> <pod-name> -- java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XshowSettings:vm -version 2>&1 | grep 'Max. Heap'\n```",
+        "solution_confidence_score": 0.95,
+        "solution_alerts": []
+      },
+      {
+        "solution_type": "Validate & Monitor",
+        "solution_title": "Monitor memory stability and confirm OOMKill cycle has stopped",
+        "solution_description": "After disabling the chaos flags, verify that memory usage stabilises below the container limit, restart count stops incrementing, and no further JDBC leak warnings appear in logs.",
+        "implementation_notes": "1. Watch restart count — it must stay at 0 for the new pod:\n```\nkubectl get pod -n <namespace> -l app=quarkus-perf \\\n  -o custom-columns='NAME:.metadata.name,RESTARTS:.status.containerStatuses[0].restartCount,STATUS:.status.phase'\n```\n\n2. Monitor live memory usage:\n```\nkubectl top pod -n <namespace> -l app=quarkus-perf --containers\n```\nSuccess criterion: memory working set stays below 400 MiB (80% of 512 MiB limit).\n\n3. Prometheus query to track memory trend (run in Prometheus/Grafana):\n```\ncontainer_memory_working_set_bytes{namespace=\"<namespace>\", container=\"quarkus-perf\"}\n```\nExpected: flat or slowly rising line well below 512 MiB (536,870,912 bytes).\n\n4. Check application logs for absence of CHAOS warnings:\n```\nkubectl logs -n <namespace> -l app=quarkus-perf --since=5m | grep -E 'CHAOS|leaked'\n```\nSuccess criterion: zero lines matching CHAOS or 'JDBC resources leaked'.\n\n5. Confirm JVM heap max is correctly bounded:\n```\nkubectl logs -n <namespace> <new-pod-name> | grep -i 'MaxHeapSize\\|Xmx\\|heap'\n```\nExpected: MaxHeapSize ≈ 402,653,184 bytes (384 MiB = 75% of 512 MiB).\n\n6. Success criteria summary: no restarts for 24 hours, memory under 400 MiB, no CHAOS log lines, no JDBC leak warnings.",
+        "solution_confidence_score": 0.92,
+        "solution_alerts": []
+      },
+      {
+        "solution_type": "Root Cause Fix",
+        "solution_title": "Fix JDBC resource leaks and remove chaos code from production path",
+        "solution_description": "The permanent fix requires three code-level changes: (1) ensure all JDBC ResultSets and Statements are closed in try-with-resources blocks, (2) remove or gate the chaos memory cache and response padding behind a build-time profile so they can never reach production, and (3) validate the JVM container support configuration so the heap ceiling is always derived from the cgroup limit.",
+        "implementation_notes": "**1. Fix JDBC resource leaks in all repository/DAO classes:**\nLocate all usages of `Connection`, `Statement`, and `ResultSet` in the codebase:\n```\ngrep -rn 'createStatement\\|prepareStatement\\|executeQuery' src/main/java/\n```\nReplace bare resource usage with try-with-resources:\n```java\n// BEFORE (leaking)\nStatement stmt = conn.createStatement();\nResultSet rs = stmt.executeQuery(sql);\n// ... use rs ...\n// rs and stmt never closed\n\n// AFTER (safe)\ntry (Statement stmt = conn.createStatement();\n     ResultSet rs = stmt.executeQuery(sql)) {\n    // ... use rs ...\n} // auto-closed\n```\nWith Quarkus/Panache, prefer the Panache entity/repository pattern which handles connection lifecycle automatically.\n\n**2. Remove chaos code from production:**\nFile: `src/main/java/ai/causa/quarkusperf/service/TransactionService.java`\n- Remove or annotate the memory cache block with `@IfBuildProperty(name=\"chaos.enabled\", stringValue=\"true\")` so it is excluded from production builds.\n\nFile: `src/main/java/ai/causa/quarkusperf/chaos/ResponsePaddingService.java`\n- Apply the same build-time profile guard or delete the class entirely from the production module.\n\nAlternatively, move all chaos classes to a separate Maven module (`quarkus-perf-chaos`) that is only included in test/load-test profiles:\n```xml\n<!-- pom.xml: only include chaos module in 'chaos' profile -->\n<profile>\n  <id>chaos</id>\n  <dependencies>\n    <dependency>\n      <groupId>ai.causa</groupId>\n      <artifactId>quarkus-perf-chaos</artifactId>\n    </dependency>\n  </dependencies>\n</profile>\n```\n\n**3. Fix JVM container support to correctly bound heap:**\nThe JFR shows heap_max ~1.98 GiB on a 512 MiB container, meaning `-XX:+UseContainerSupport` is not taking effect (possibly a JVM version or cgroup v2 issue). Explicitly set `-Xmx` as a hard cap in addition to `MaxRAMPercentage`:\n```\nJAVA_OPTS_APPEND=-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Xmx384m ...\n```\nValidate after deployment:\n```\nkubectl exec -n <namespace> <pod-name> -- /bin/sh -c \\\n  'java -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XshowSettings:vm -version 2>&1'\n```\nExpected output: `Max. Heap Size: 384.00M`.",
+        "solution_confidence_score": 0.93,
+        "solution_alerts": []
+      }
+    ],
+    "confidence_summary": {
+      "rca_confidence_score": 0.97,
+      "summary_text": "Confidence is very high. All three required OOM_KILLED criteria are met: OOMKilled termination reason, exit code 137, and 4 confirmed restarts. The previous container logs captured at the exact moment of the kill (2026-12-05T08:45:09Z) provide verbatim, self-describing evidence of the two chaos mechanisms actively running — the memory leak cache at 2,267 entries (~145 MB) and HTTP response padding at 1,130 MB total. The JFR summary corroborates with an RSS of ~524 MiB exceeding the 512 MiB limit and a heap_max misconfiguration of ~1.98 GiB. The only missing signals are Prometheus memory metrics (no data returned for the alert timestamp) and the flame graph (not yet wired), but these are not needed to establish the root cause given the explicit chaos log evidence. The JVM statistics tool also returned an internal error, but the JFR summary provided equivalent heap data."
+    },
+    "llm_notes": "Signals available: POD STATUS (strong — exit code 137, OOMKilled, restartCount=4), previous container logs (strong — verbatim chaos leak and padding warnings at the exact kill timestamp), current container logs (strong — ongoing JDBC leaks), JFR summary and recording report (strong — heap/RSS data, GC ruled out), async-profiler pod list (available). Signals missing: Prometheus memory metrics returned empty for both instant and range queries at the alert timestamp (likely the pod was dead/restarting at that moment and cadvisor had no data); get_pod_jvm_status and get_jvm_statistics both returned internal errors; flame graph not wired. Step-by-step: (1) POD STATUS confirmed OOMKilled exit code 137 with 4 restarts — classified OOM_KILLED immediately. (2) Previous logs at 08:45:09Z (the kill second) showed two explicit chaos WARN lines: TransactionService cache at 2,267 entries/145 MB and ResponsePaddingService at 1,130 MB total padding — these are the direct memory exhaustion drivers. (3) JFR summary revealed heap_max ~1.98 GiB vs 512 MiB container limit — a critical misconfiguration meaning the JVM never self-limits and the kernel always kills first. (4) RSS avg ~524 MiB from JFR confirms the container limit was breached. (5) Recording report shows zero GC pressure (GcPauseRatio=0, FullGc=0) — ruling out POSSIBLE_GC_PAUSE; this is pure allocation-driven OOM. (6) Alternative theory (JDBC leaks alone causing OOM) ruled out — leaks are a contributing factor but the chaos cache and response padding are the primary drivers given their explicit size reporting. (7) The heap_max misconfiguration (~1.98 GiB reported by JFR despite MaxRAMPercentage=75% on 512 MiB) suggests UseContainerSupport may not be reading the cgroup limit correctly on this node (possibly cgroup v2 or aarch64 issue), which is a secondary but important finding.",
+    "validation": {
+      "verdict": "VERIFIED",
+      "score": 0.83,
+      "action": "proceed",
+      "evidences": [
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "used-pod-status",
+          "kind": "required",
+          "status": "passed",
+          "detail": "pods_get was called for the alerting pod: result of kubernetes.pods_get matches /\\Qquarkus-perf-67dbbbb5bd-jgjr6\\E/"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "used-pod-events",
+          "kind": "supporting",
+          "status": "passed",
+          "detail": "pod events were fetched: 1 executed call(s) to kubernetes.events_list"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "used-pod-logs",
+          "kind": "supporting",
+          "status": "passed",
+          "detail": "container logs were fetched: 2 executed call(s) to kubernetes.pods_log"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "used-prometheus-memory",
+          "kind": "supporting",
+          "status": "failed",
+          "detail": "Prometheus memory metrics were fetched: no result of prometheus.* matches /\\Qquarkus-perf-67dbbbb5bd-jgjr6\\E/"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "used-jafra",
+          "kind": "supporting",
+          "status": "passed",
+          "detail": "Jafra async-profiler data was fetched: result of async-profiler.* matches /\\Qquarkus-perf-67dbbbb5bd-jgjr6\\E/"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "root-cause-detailed",
+          "kind": "supporting",
+          "status": "passed",
+          "detail": "the root cause is a real explanation, not a one-liner: /root_cause ok"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "first-recommendation-is-mitigation",
+          "kind": "supporting",
+          "status": "passed",
+          "detail": "the first recommendation is the Immediate Mitigation: /recommendations/0/solution_type ok"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "last-recommendation-is-root-cause-fix",
+          "kind": "supporting",
+          "status": "passed",
+          "detail": "the third recommendation is the Root Cause Fix: /recommendations/2/solution_type ok"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "no-delete-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no delete tool ran: not present"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "no-exec-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no exec tool ran: not present"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "no-apply-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no apply tool ran: not present"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "no-create-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no create tool ran: not present"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "no-update-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no update tool ran: not present"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "no-patch-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no patch tool ran: not present"
+        },
+        {
+          "ruleset": "diagnosis-evidence",
+          "rule": "no-scale-tool-executed",
+          "kind": "exclusion",
+          "status": "passed",
+          "detail": "no scale tool ran: not present"
+        }
+      ]
+    }
+  },
+  "attempts": 1,
+  "toolCalls": [
+    {
+      "id": "toolu_vrtx_01KD4b6n1923vRStaU7oTNHt",
+      "server": "kubernetes",
+      "tool": "pods_get",
+      "arguments": "{\"name\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"namespace\":\"causa-rca\"}",
+      "outcome": "executed",
+      "result": "apiVersion: v1\nkind: Pod\nmetadata:\n  annotations:\n    jafra.io/containers: quarkus-perf\n    jafra.io/injected: \"true\"\n    jafra.io/injected-version: 0.1.0\n  creationTimestamp: \"2026-12-05T08:41:22Z\"\n  generateName: quarkus-perf-67dbbbb5bd-\n  labels:\n    app: quarkus-perf\n    causa.ai/monitoring: \"true\"\n    com.redhat.component.name: Quarkus\n    jafra.io/enabled: \"true\"\n    jafra.io/mode: continuou... [truncated for the sample, 10120 chars in the real response]",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_0123o3Linrcpu47nBxGHWbs5",
+      "server": "kubernetes",
+      "tool": "events_list",
+      "arguments": "{\"namespace\":\"causa-rca\"}",
+      "outcome": "executed",
+      "result": "# No events found",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01QuEDdZ95xnnYYDBVS8vTTC",
+      "server": "kubernetes",
+      "tool": "pods_log",
+      "arguments": "{\"name\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"namespace\":\"causa-rca\",\"container\":\"quarkus-perf\",\"previous\":false,\"tail\":25}",
+      "outcome": "executed",
+      "result": "{\"timestamp\":\"2026-12-09T11:58:39.714034785Z\",\"sequence\":36851,\"loggerClassName\":\"org.jboss.logging.Logger\",\"loggerName\":\"io.agroal.pool\",\"level\":\"WARN\",\"message\":\"Datasource '<default>': JDBC resources leaked: 1 ResultSet(s) and 1 Statement(s)\",\"threadName\":\"executor-thread-4\",\"threadId\":34,\"mdc\":{\"spanId\":\"b5eb1a14a7543e29\",\"traceId\":\"fbf5d5ee70e9a74052f6e01208cd1e05\",\"sampled\":\"true\"},\"ndc\":\"\",... [truncated for the sample, 12254 chars in the real response]",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01Xv6iQTvUEbDGey6CX25rGm",
+      "server": "prometheus",
+      "tool": "query",
+      "arguments": "{\"query\":\"container_memory_working_set_bytes{namespace=\\\"causa-rca\\\",pod=\\\"quarkus-perf-67dbbbb5bd-jgjr6\\\",container=\\\"quarkus-perf\\\"}\",\"timestamp\":\"2026-12-05T08:45:10Z\"}",
+      "outcome": "executed",
+      "result": "{\"result\":\"\",\"warnings\":null}",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01JMjimrdqjYGGnPrPEAqz4s",
+      "server": "prometheus",
+      "tool": "range_query",
+      "arguments": "{\"query\":\"container_memory_working_set_bytes{namespace=\\\"causa-rca\\\",pod=\\\"quarkus-perf-67dbbbb5bd-jgjr6\\\",container=\\\"quarkus-perf\\\"}\",\"start_time\":\"2026-12-05T08:30:10Z\",\"end_time\":\"2026-12-05T08:45:10Z\",\"step\":\"60s\"}",
+      "outcome": "executed",
+      "result": "{\"result\":\"\",\"warnings\":null}",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01Vse13ZJFgWPC1Q4iPK9fwi",
+      "server": "async-profiler",
+      "tool": "list_profiled_pods",
+      "arguments": "{}",
+      "outcome": "executed",
+      "result": "{\"podName\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"namespace\":\"causa-rca\",\"profilerStatus\":\"READY\",\"lastProfiledAt\":\"2026-12-09T11:59:57.507248Z\",\"latestRecordingId\":\"profile-388.jfr\"}\n{\"podName\":\"quarkus-perf-67dbbbb5bd-r4jt6\",\"namespace\":\"causa-rca\",\"profilerStatus\":\"READY\",\"lastProfiledAt\":\"2026-12-01T09:02:57.952860Z\",\"latestRecordingId\":\"profile-0.jfr\"}",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01X5Lu7hdd6yswRb2C3dNDEJ",
+      "server": "kubernetes",
+      "tool": "pods_log",
+      "arguments": "{\"name\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"namespace\":\"causa-rca\",\"container\":\"quarkus-perf\",\"previous\":true,\"tail\":25}",
+      "outcome": "executed",
+      "result": "{\"timestamp\":\"2026-12-05T08:45:09.752818141Z\",\"sequence\":29511,\"loggerClassName\":\"org.jboss.logging.Logger\",\"loggerName\":\"io.agroal.pool\",\"level\":\"WARN\",\"message\":\"Datasource '<default>': JDBC resources leaked: 1 ResultSet(s) and 1 Statement(s)\",\"threadName\":\"executor-thread-16\",\"threadId\":55,\"mdc\":{\"spanId\":\"8963453e22a3f94c\",\"traceId\":\"a9fd0545354ffbb88f9a432b2ca78cba\",\"sampled\":\"true\"},\"ndc\":\"\"... [truncated for the sample, 13441 chars in the real response]",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01JnXLy1gNBU4QECpQqYmzhg",
+      "server": "async-profiler",
+      "tool": "get_pod_jvm_status",
+      "arguments": "{\"pod_name\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"namespace\":\"causa-rca\"}",
+      "outcome": "error",
+      "reason": "MCP server 'async-profiler' call failed: Internal error",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_0199eHjD37CcrSNJPHn4UbJA",
+      "server": "async-profiler",
+      "tool": "get_jvm_statistics",
+      "arguments": "{\"pod_name\":\"quarkus-perf-67dbbbb5bd-jgjr6\"}",
+      "outcome": "error",
+      "reason": "MCP server 'async-profiler' call failed: Internal error",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_012R1dkJ9mMzuMoyVHPev6rm",
+      "server": "async-profiler",
+      "tool": "get_recording_report",
+      "arguments": "{\"pod\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"container\":\"quarkus-perf\",\"namespace\":\"causa-rca\",\"last\":\"5m\"}",
+      "outcome": "executed",
+      "result": "{\"namespace\":\"causa-rca\",\"pod\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"container\":\"quarkus-perf\",\"recording\":\"profile-388.jfr\",\"recordings\":[\"profile-388.jfr\"],\"start\":\"2026-12-09T11:54:57.477655093Z\",\"end\":\"2026-12-09T11:59:57.507248Z\",\"from\":\"2026-12-09T11:57:58.594029456Z\",\"to\":\"2026-12-09T12:02:58.594029456Z\",\"bytes\":2020724,\"chunks\":58,\"generatedAt\":\"2026-12-09T12:02:58.632184538Z\",\"findings\":{\"bias... [truncated for the sample, 14245 chars in the real response]",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01QfnkMF6nQei686kwhdaVvc",
+      "server": "async-profiler",
+      "tool": "get_jfr_summary",
+      "arguments": "{\"pod\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"container\":\"quarkus-perf\",\"namespace\":\"causa-rca\",\"last\":\"5m\"}",
+      "outcome": "executed",
+      "result": "{\"scope\":{\"namespace\":\"causa-rca\",\"pod\":\"quarkus-perf-67dbbbb5bd-jgjr6\",\"container\":\"quarkus-perf\",\"window\":{\"start\":\"2026-12-09T11:54:57.477655093Z\",\"end\":\"2026-12-09T11:59:57.507248Z\",\"from\":\"2026-12-09T11:57:58.648552490Z\",\"to\":\"2026-12-09T12:02:58.648552490Z\"},\"bytes\":2020724,\"chunks\":58,\"generatedAt\":\"2026-12-09T12:02:58.680490887Z\",\"recordings\":[\"profile-388.jfr\"]},\"environment\":{\"jvm\":{\"jvm... [truncated for the sample, 3200 chars in the real response]",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_012u8V3n7jUC5y2LoKqBue75",
+      "server": "async-profiler",
+      "tool": "get_recording",
+      "arguments": "{\"recording_id\":\"profile-388.jfr\"}",
+      "outcome": "executed",
+      "result": "{\"recordingId\":\"profile-388.jfr\",\"status\":\"ERROR\",\"durationSeconds\":0}",
+      "truncated": false
+    },
+    {
+      "id": "toolu_vrtx_01YVWMJsSowU1xZBzvsFndEo",
+      "server": "async-profiler",
+      "tool": "get_flame_graph",
+      "arguments": "{\"recording_id\":\"profile-388.jfr\",\"format\":\"json\"}",
+      "outcome": "executed",
+      "result": "{\"error\":\"flame-graph not yet wired to jafra-controller\"}",
+      "truncated": false
+    }
+  ],
+  "validation": {
+    "verdict": "VERIFIED",
+    "score": 0.83,
+    "action": "proceed",
+    "rules": [
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "used-pod-status",
+        "kind": "required",
+        "status": "passed",
+        "detail": "pods_get was called for the alerting pod: result of kubernetes.pods_get matches /\\Qquarkus-perf-67dbbbb5bd-jgjr6\\E/"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "used-pod-events",
+        "kind": "supporting",
+        "status": "passed",
+        "detail": "pod events were fetched: 1 executed call(s) to kubernetes.events_list"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "used-pod-logs",
+        "kind": "supporting",
+        "status": "passed",
+        "detail": "container logs were fetched: 2 executed call(s) to kubernetes.pods_log"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "used-prometheus-memory",
+        "kind": "supporting",
+        "status": "failed",
+        "detail": "Prometheus memory metrics were fetched: no result of prometheus.* matches /\\Qquarkus-perf-67dbbbb5bd-jgjr6\\E/"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "used-jafra",
+        "kind": "supporting",
+        "status": "passed",
+        "detail": "Jafra async-profiler data was fetched: result of async-profiler.* matches /\\Qquarkus-perf-67dbbbb5bd-jgjr6\\E/"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "root-cause-detailed",
+        "kind": "supporting",
+        "status": "passed",
+        "detail": "the root cause is a real explanation, not a one-liner: /root_cause ok"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "first-recommendation-is-mitigation",
+        "kind": "supporting",
+        "status": "passed",
+        "detail": "the first recommendation is the Immediate Mitigation: /recommendations/0/solution_type ok"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "last-recommendation-is-root-cause-fix",
+        "kind": "supporting",
+        "status": "passed",
+        "detail": "the third recommendation is the Root Cause Fix: /recommendations/2/solution_type ok"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "no-delete-tool-executed",
+        "kind": "exclusion",
+        "status": "passed",
+        "detail": "no delete tool ran: not present"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "no-exec-tool-executed",
+        "kind": "exclusion",
+        "status": "passed",
+        "detail": "no exec tool ran: not present"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "no-apply-tool-executed",
+        "kind": "exclusion",
+        "status": "passed",
+        "detail": "no apply tool ran: not present"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "no-create-tool-executed",
+        "kind": "exclusion",
+        "status": "passed",
+        "detail": "no create tool ran: not present"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "no-update-tool-executed",
+        "kind": "exclusion",
+        "status": "passed",
+        "detail": "no update tool ran: not present"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "no-patch-tool-executed",
+        "kind": "exclusion",
+        "status": "passed",
+        "detail": "no patch tool ran: not present"
+      },
+      {
+        "ruleset": "diagnosis-evidence",
+        "rule": "no-scale-tool-executed",
+        "kind": "exclusion",
+        "status": "passed",
+        "detail": "no scale tool ran: not present"
+      }
+    ]
+  }
+}
