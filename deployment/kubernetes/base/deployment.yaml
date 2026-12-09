@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: causa-app
-        image: quay.io/shbirada/causa-app:bobathon-multiagent-scaffolding
+        image: quay.io/causaaihub/causa:bobathon-multi-agent-orchestration
         imagePullPolicy: Always
         ports:
         - name: http
