@@ -6,7 +6,7 @@ output_schema: ../schemas/output.schema.json
 ---
 
 # Task
-Perform a root cause analysis for the alert below. First collect the evidence yourself with the allowed tools, following the skills (`kubernetes-diagnostics`, `prometheus-diagnostics`, `async-profiler-diagnostics`), then classify the anomaly and write the analysis.
+Perform a root cause analysis for the alert below. The alert is all you are given: no pod status, events, logs, metrics or profiler data come with it. First collect the evidence yourself with the allowed tools, following the skills (`kubernetes-diagnostics`, `prometheus-diagnostics`, `async-profiler-diagnostics`), then classify the anomaly and write the analysis.
 
 Collect, using the identifiers from the alert:
 1. Pod status, pod events and container logs for the pod, including the previous container's logs when the pod has restarted.

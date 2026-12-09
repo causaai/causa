@@ -1,15 +1,12 @@
 ---
 name: prometheus-diagnostics
-description: Activate whenever PROMETHEUS_MEMORY_INSTANT or PROMETHEUS_MEMORY_RANGE sections are present in the diagnostic context. Interprets live Prometheus memory metrics anchored to the alert timestamp for memory saturation and leak detection root cause analysis.
+description: Use for every alert. Tells you how to fetch PROMETHEUS_MEMORY_INSTANT and PROMETHEUS_MEMORY_RANGE with the Prometheus MCP tools, anchored to the alert timestamp, and how to interpret them for memory saturation and leak detection root cause analysis.
 compatibility: Requires the Prometheus MCP server deployed alongside kube-prometheus-stack.
 metadata:
   category: diagnostics
   domain: kubernetes, prometheus
   mcp_server: prometheus-mcp-server
   tools: [query, range_query]
-  context_sections:
-    - PROMETHEUS_MEMORY_INSTANT
-    - PROMETHEUS_MEMORY_RANGE
 ---
 
 # Prometheus Diagnostics Skill
@@ -28,14 +25,14 @@ Use the namespace, pod name, container name and the alert's `Fired at` timestamp
 If a call returns no series or an error, the metric is missing: say so in `llm_notes` and do not reference it in `evidences`.
 
 
-| Context Key | Tool | What it contains |
+| Evidence | Tool | What it contains |
 |---|---|---|
-| `PROMETHEUS_MEMORY_INSTANT` | `query` | Instant memory working set (bytes) evaluated at exact alert fire time (`alertTimestamp`). When `alertTimestamp` is null the `timestamp` argument is omitted and Prometheus evaluates at `time.Now()`. |
-| `PROMETHEUS_MEMORY_RANGE` | `range_query` | Memory trend over the 15 minutes leading up to the alert (`alertTs−15m → alertTs`), 60s step — rising trend indicates a memory leak. When `alertTimestamp` is null both `start_time` and `end_time` are omitted and Prometheus uses its default range. |
+| `PROMETHEUS_MEMORY_INSTANT` | `query` | Instant memory working set (bytes) evaluated at the exact alert fire time. When the fire time is unknown the `timestamp` argument is omitted and Prometheus evaluates at the current time. |
+| `PROMETHEUS_MEMORY_RANGE` | `range_query` | Memory trend over the 15 minutes leading up to the alert (fire time minus 15m to fire time), 60s step. A rising trend indicates a memory leak. When the fire time is unknown both `start_time` and `end_time` are omitted and Prometheus uses its default range. |
 
-## What the Context Contains
+## What the tool results contain
 
-Each section is a JSON string returned by the Prometheus HTTP API. The result format depends on the query type:
+Each result is a JSON string returned by the Prometheus HTTP API. The result format depends on the query type:
 
 | Field | Type | Description |
 |---|---|---|
@@ -153,5 +150,5 @@ Application-level errors unrelated to resource exhaustion. Check POD LOGS for st
 - **POD LOGS `OutOfMemoryError`** + high memory working set → confirms heap exhaustion path
 
 ### 6. Note what is absent
-- If both sections are `"No Data Available"`, state this and do not reference Prometheus metrics in `evidences`
+- If both calls return an empty `result`, an error, or are blocked, state this in `llm_notes` and do not reference Prometheus metrics in `evidences`. An empty result for an old alert time can mean the data has aged out or the pod was not running then; do not guess which.
 - If the container does not expose application metrics, CPU and memory container metrics are still available from `cadvisor` — resource pressure signals remain valid

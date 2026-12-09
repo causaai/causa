@@ -1,6 +1,6 @@
 ---
 name: kubernetes-diagnostics
-description: Activate whenever Kubernetes MCP context is present. Interprets POD STATUS, POD EVENTS, and POD LOGS for container root cause analysis.
+description: Use for every alert. Tells you how to fetch POD STATUS, POD EVENTS and POD LOGS with the Kubernetes MCP tools and how to interpret them for container root cause analysis.
 compatibility: Requires the Kubernetes MCP server and an alert that names a namespace, pod and container.
 metadata:
   category: diagnostics
@@ -18,14 +18,14 @@ Use the namespace, pod name and container name from the alert. Make these calls 
 | Evidence | Tool | Arguments |
 |---|---|---|
 | POD STATUS | `kubernetes__pods_get` | `name` = pod name, `namespace` = namespace |
-| POD EVENTS | `kubernetes__events_list` | `namespace` = namespace, `fieldSelector` = `involvedObject.name=<pod name>` |
-| POD LOGS (current) | `kubernetes__pods_log` | `name` = pod name, `namespace` = namespace, `container` = container name, `previous` = `false`, `tailLines` = `25` |
+| POD EVENTS | `kubernetes__events_list` | `namespace` = namespace. The tool takes no other argument, so it returns the events of the whole namespace: use only the events whose object is the alerting pod. |
+| POD LOGS (current) | `kubernetes__pods_log` | `name` = pod name, `namespace` = namespace, `container` = container name, `previous` = `false`, `tail` = `25` |
 | POD LOGS (previous) | `kubernetes__pods_log` | same as above with `previous` = `true`. Call it when POD STATUS shows `Restart Count > 0` or a terminated state. |
 
-Keep every tool call id: each entry in `evidences` should say which call it came from.
+Each tool result is the only evidence you have: nothing was collected for you. Keep every tool call id: each entry in `evidences` should say which call it came from.
 
 
-## What the Context Contains
+## What the tool results contain
 
 ### POD STATUS fields
 - `State` — container state: `Running`, `Waiting`, or `Terminated`

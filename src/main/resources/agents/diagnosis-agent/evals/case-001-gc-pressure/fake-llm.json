@@ -12,8 +12,7 @@
         {
           "tool": "kubernetes.events_list",
           "args": {
-            "namespace": "quarkus-bench",
-            "fieldSelector": "involvedObject.name=quarkus-perf-app-6d9f7b8c5-x2k4q"
+            "namespace": "quarkus-bench"
           }
         },
         {
@@ -22,17 +21,25 @@
             "name": "quarkus-perf-app-6d9f7b8c5-x2k4q",
             "namespace": "quarkus-bench",
             "container": "quarkus-perf-container",
-            "previous": "false",
-            "tailLines": "25"
+            "previous": false,
+            "tail": 25
           }
         },
         {
           "tool": "prometheus.query",
-          "args": {}
+          "args": {
+            "query": "container_memory_working_set_bytes{namespace=\"quarkus-bench\",pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\",container=\"quarkus-perf-container\"}",
+            "timestamp": "2026-12-09T09:58:41Z"
+          }
         },
         {
           "tool": "prometheus.range_query",
-          "args": {}
+          "args": {
+            "query": "container_memory_working_set_bytes{namespace=\"quarkus-bench\",pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\",container=\"quarkus-perf-container\"}",
+            "start_time": "2026-12-09T09:43:41Z",
+            "end_time": "2026-12-09T09:58:41Z",
+            "step": "60s"
+          }
         },
         {
           "tool": "async-profiler.list_profiled_pods",

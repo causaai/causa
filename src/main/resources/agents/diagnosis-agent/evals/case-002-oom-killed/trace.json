@@ -15,8 +15,7 @@
       "server": "kubernetes",
       "tool": "events_list",
       "args": {
-        "namespace": "payments",
-        "fieldSelector": "involvedObject.name=payments-api-7d9f"
+        "namespace": "payments"
       },
       "result": "[Warning] 2026-12-09T09:55:10Z: OOMKilling - Memory cgroup out of memory: Killed process (java), exit code 137"
     }
