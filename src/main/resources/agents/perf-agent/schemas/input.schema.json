@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PerfAgentInput",
+  "type": "object",
+  "required": ["recommendation_trigger"],
+  "additionalProperties": false,
+  "properties": {
+    "recommendation_trigger": {
+      "type": "object",
+      "required": ["cluster", "namespace", "workload_name", "container_name"],
+      "additionalProperties": false,
+      "properties": {
+        "cluster": { "type": "string", "description": "Kubernetes cluster name" },
+        "namespace": { "type": "string", "description": "Kubernetes namespace" },
+        "workload_kind": { "type": "string", "default": "Deployment", "description": "Workload type (Deployment, StatefulSet, etc.)" },
+        "workload_name": { "type": "string", "description": "Deployment or StatefulSet name" },
+        "container_name": { "type": "string", "description": "Container name within the workload" },
+        "selector_label": { "type": "string", "default": "ibm.runtimes.monitoring=true", "description": "Label selector used by Kruize bulk jobs" }
+      }
+    }
+  }
+}

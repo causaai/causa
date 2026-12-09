@@ -1,0 +1,54 @@
+# Performance Agent: reads Kruize recommendations for under-provisioned containers and emits a Performance Diagnosis JSON.
+# Rule: no secret values in this file, only references (${secret:NAME}, ${env:NAME}).
+# This agent is strictly read-only. It does NOT create GitHub issues; the Orchestration Agent does that.
+apiVersion: causa/v1
+id: perf-agent
+version: 1.0.0
+description: "Monitors Kruize recommendations for under-provisioned containers and generates a Performance Diagnosis JSON."
+
+capabilities: [performance-diagnosis]
+trigger: { type: schedule }           # periodic polling of Kruize; a manual trigger is also available for on-demand demo runs
+
+llm:
+  provider: none                      # No LLM for Bobathon demo — agent operates deterministically
+
+prompts:
+  system: prompts/system.md
+  task:   prompts/task.md
+
+skills: [fetch-kruize-recommendations, collect-runtime-metrics, collect-pod-logs, generate-diagnosis]
+
+# Tool permissions (read-only, default-deny). Names are "<server>.<tool>"; '*' is a wildcard.
+# deny_tools always wins over allow_tools.
+mcp:
+  servers: [kruize, jafra, kubernetes]   # defined in mcp.json: mcpServers.*
+  allow_tools:
+    - "kruize.list_recommendations"
+    - "kruize.get_recommendation"
+    - "kruize.get_experiment_results"
+    - "jafra.get_metrics"
+    - "jafra.get_jvm_metrics"
+    - "jafra.list_metrics"
+    - "kubernetes.get_pod"
+    - "kubernetes.get_pod_logs"
+    - "kubernetes.list_pods"
+  deny_tools: ["*delete*", "*exec*", "*apply*", "*create*", "*update*", "*patch*"]
+
+permissions: { network: [], filesystem: none, write: false }
+limits: { timeout: 180s, max_tool_calls: 25, max_result_bytes: 50000, max_tokens: 20000 }
+
+input:
+  schema: schemas/input.schema.json
+
+output:
+  schema: schemas/output.schema.json
+
+validation:
+  evidence_source: trace
+  rulesets:
+    UNDER_PROVISIONING: rulesets/under-provisioning.yml
+  aggregation: RULE_BASED_PRIORITY
+  thresholds: { supported: 0.7, partial: 0.4 }
+  gate: { on_unsupported: block, on_partial: draft, on_inconclusive: draft }
+
+evals: evals/

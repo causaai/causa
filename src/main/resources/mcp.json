@@ -3,6 +3,10 @@
     "hello": {
       "url": "${HELLO_MCP_URL:-http://localhost:8765/mcp}",
       "timeout": 10
+    },
+    "kruize": {
+      "url": "${KRUIZE_MCP_URL:-http://localhost:8766/mcp}",
+      "timeout": 30
     }
   }
 }
