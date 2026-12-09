@@ -17,6 +17,10 @@ import com.causa.app.core.services.impl.LlmConfigServiceImpl;
 import com.causa.app.infrastructure.persistence.repositories.InMemoryLlmConfigRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -109,6 +113,33 @@ class LlmConfigServiceTest {
         assertFalse(service.getByProvider("anthropic").isActive());
         assertTrue(service.getByProvider("vertex_ai").isActive());
         assertEquals(ConfigConstants.LlmProvider.VERTEX_AI, service.getActive().orElseThrow().getProvider());
+    }
+
+    @Test
+    void concurrentActivationsLeaveExactlyOneProviderActive() throws Exception {
+        String[] providers = {"bob", "anthropic", "vertex_ai"};
+        for (int round = 0; round < 300; round++) {
+            repository = new InMemoryLlmConfigRepository();
+            cache = new LlmConfigCache(repository);
+            service = new LlmConfigServiceImpl(repository, cache, new ConfigRequestValidator());
+
+            ExecutorService pool = Executors.newFixedThreadPool(providers.length);
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<?>> futures = new java.util.ArrayList<>();
+            for (String p : providers) {
+                futures.add(pool.submit(() -> {
+                    go.await();
+                    return service.upsert(p, apiKeyRequest(true));
+                }));
+            }
+            go.countDown();
+            for (Future<?> f : futures) f.get();
+            pool.shutdown();
+
+            long active = service.listAll().stream().filter(LlmConfig::isActive).count();
+            assertEquals(1, active, "round " + round + ": exactly one provider must be active");
+            assertEquals(1, cache.getAll().stream().filter(LlmConfig::isActive).count());
+        }
     }
 
     // ---- delete ----
