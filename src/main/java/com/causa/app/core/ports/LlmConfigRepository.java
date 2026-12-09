@@ -2,7 +2,6 @@ package com.causa.app.core.ports;
 
 import com.causa.app.core.domain.LlmConfig;
 import com.causa.app.core.services.LlmConfigService;
-import com.causa.app.infrastructure.persistence.repositories.InMemoryLlmConfigRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -10,7 +9,7 @@ import java.util.Optional;
 /**
  * Where LLM provider configs are stored.
  *
- * <p>Today the only implementation keeps them in memory ({@link InMemoryLlmConfigRepository}).
+ * <p>Today the only implementation keeps them in memory (see {@code InMemoryLlmConfigRepository} in the infrastructure layer).
  * A database-backed implementation can replace it later without changing the service or the REST resource.
  *
  * <p>The "only one active provider" rule is not enforced here. {@link LlmConfigService} calls
