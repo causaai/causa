@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -125,16 +126,32 @@ public class AgentBuilder {
         if (v == null || v.rulesets() == null || v.rulesets().isEmpty()) {
             return null;
         }
-        List<Ruleset> rulesets = new ArrayList<>();
-        for (String file : v.rulesets().values()) {
+        Map<String, Ruleset> rulesetMap = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : v.rulesets().entrySet()) {
+            String key = entry.getKey();
+            String file = entry.getValue();
             Ruleset ruleset = Ruleset.parse(file, read(dir, file));
             List<String> undeclared = new ArrayList<>(ruleset.variables());
             undeclared.removeIf(inputProperties::contains);
             require(undeclared.isEmpty(), label, "ruleset " + file + " uses ${input.*} variables not declared in the input schema: "
                     + undeclared);
-            rulesets.add(ruleset);
+            rulesetMap.put(key, ruleset);
         }
-        return ValidationEngine.create(v, rulesets);
+        if (v.select() != null) {
+            AgentSpec.Select sel = v.select();
+            require(sel.by() != null && sel.by().startsWith("/"), label,
+                    "validation.select.by must be a JSON Pointer starting with '/' (e.g. /change_type)");
+            if (sel.mappings() != null) {
+                for (Map.Entry<String, List<String>> entry : sel.mappings().entrySet()) {
+                    for (String ref : entry.getValue()) {
+                        boolean exists = rulesetMap.containsKey(ref)
+                                || rulesetMap.values().stream().anyMatch(r -> r.id().equalsIgnoreCase(ref));
+                        require(exists, label, "validation.select references unknown ruleset '" + ref + "'");
+                    }
+                }
+            }
+        }
+        return ValidationEngine.create(v, rulesetMap);
     }
 
     private static void require(boolean ok, String label, String message) {

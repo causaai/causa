@@ -69,7 +69,7 @@ Only when `tests_passed` is `YES`: `github__add_issue_comment` on the issue, say
 CI checks are passing (link the run).
 
 ## Final answer
-Exactly four fields:
+Return JSON matching the output schema:
 ```
-{ "issue_url": "{{issue_url}}", "pr_url": "<PR URL or null>", "status": "SUCCESS|FAILED", "tests_passed": "YES|NO|NA" }
+{ "issue_url": "{{issue_url}}", "pr_url": "<PR URL or null>", "status": "SUCCESS|FAILED", "tests_passed": "YES|NO|NA", "change_type": "CODE|CONFIG" }
 ```

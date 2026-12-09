@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ScmAgentOutput",
   "type": "object",
-  "required": ["issue_url", "pr_url", "status", "tests_passed"],
+  "required": ["issue_url", "pr_url", "status", "tests_passed", "change_type"],
   "additionalProperties": false,
   "properties": {
     "issue_url": {
@@ -23,6 +23,11 @@
       "type": "string",
       "enum": ["YES", "NO", "NA"],
       "description": "GitHub Actions result for the PR: YES = all runs succeeded, NO = a run failed, NA = no workflows in the repo or no CI result available."
+    },
+    "change_type": {
+      "type": "string",
+      "enum": ["CODE", "CONFIG"],
+      "description": "Whether the fix was application source code (CODE) or configuration/manifest (CONFIG)."
     }
   }
 }

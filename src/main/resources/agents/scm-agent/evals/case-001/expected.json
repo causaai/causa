@@ -3,7 +3,8 @@
   "output": {
     "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
     "status": "SUCCESS",
-    "tests_passed": "YES"
+    "tests_passed": "YES",
+    "change_type": "CODE"
   },
   "pr_url_pattern": "^https://github\\.com/shekhar316/quarkus-perf-sample-app/pull/[0-9]+$",
   "branch": "causa/fix-diag_WWLmOn66LLKEYdGQ",

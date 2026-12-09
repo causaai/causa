@@ -64,13 +64,19 @@ input:
 output:
   schema: schemas/output.schema.json
 
-# Rules cannot be conditional, so the weights are chosen so that every legitimate end state
-# (PR_CREATED, BRANCH_COMMITTED, PR_ALREADY_EXISTS, ISSUE_INVALID) can reach VERIFIED. See rulesets/scm.yml.
+# Validation selects code-fix vs config-fix ruleset based on the agent's output change_type,
+# combined with common issue and safety rules.
 validation:
   evidence_source: trace
   require_citations: false
   rulesets:
-    scm: rulesets/scm.yml
+    common: rulesets/common.yml
+    code-fix: rulesets/code-fix.yml
+    config-fix: rulesets/config-fix.yml
+  select:
+    by: /change_type
+    CODE: [common, code-fix]
+    CONFIG: [common, config-fix]
   aggregation: RULE_BASED_PRIORITY
   thresholds: { supported: 0.5, partial: 0.3 }
   gate: { on_unsupported: block, on_partial: draft, on_inconclusive: draft }

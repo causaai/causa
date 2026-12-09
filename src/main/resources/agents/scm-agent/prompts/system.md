@@ -37,5 +37,5 @@ The conversation is your only memory, so keep it compact and deliberate.
   Do NOT repeat any write tool call (no new branch, commit, PR or comment).
 
 # Final answer
-Respond with a single JSON object that matches the output schema (`issue_url`, `pr_url`, `status`, `tests_passed`).
+Respond with a single JSON object that matches the output schema (`issue_url`, `pr_url`, `status`, `tests_passed`, `change_type`).
 No prose, no Markdown fences. Only report a `pr_url` that a tool result actually returned.

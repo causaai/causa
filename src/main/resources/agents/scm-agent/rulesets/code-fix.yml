@@ -1,0 +1,22 @@
+# Code fix validation ruleset for scm-agent.
+# Evaluates semantic relevance of the code fix against the diagnosed root cause.
+id: code-fix
+description: Semantic check verifying that the code change addresses the root cause.
+rules:
+  # LLM semantic check: does the committed code fix address the issue?
+  - id: fix-addresses-issue
+    kind: supporting
+    weight: 3
+    description: LLM confirms the pushed code fix addresses the diagnosed root cause
+    llm_check:
+      prompt: |
+        An SCM agent processed a production issue at ${input.issue_url} and identified a code fix.
+
+        The agent reported:
+        - status: "${output.status}"
+        - tests_passed: "${output.tests_passed}" (YES = CI succeeded, NA = no CI workflows in repository)
+        - change_type: "${output.change_type}"
+
+        Given status "${output.status}", is this a legitimate code fix attempt addressing the requested issue?
+        Answer YES or NO, followed by a one-line explanation.
+      expect: "YES"
