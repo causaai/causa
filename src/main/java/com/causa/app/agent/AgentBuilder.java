@@ -106,6 +106,14 @@ public class AgentBuilder {
         int maxIter = spec.llm().maxToolIterations() == null ? 5 : spec.llm().maxToolIterations();
 
         ValidationEngine validation = validation(spec, dir, label, known);
+        if (validation != null) {
+            validation.setLlmJudge(prompt -> {
+                dev.langchain4j.model.chat.request.ChatRequest req = dev.langchain4j.model.chat.request.ChatRequest.builder()
+                        .messages(List.of(dev.langchain4j.data.message.UserMessage.from(prompt)))
+                        .build();
+                return model.chat(req).aiMessage().text();
+            });
+        }
 
         return new AgentInstance(spec, model, system + skills, task, inputNode, inputSchema, outputSchema,
                 mcpConnector, servers, new ToolPolicy(allow, deny), maxCalls, maxBytes, maxIter, validation);

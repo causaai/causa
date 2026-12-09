@@ -43,6 +43,23 @@ rules:
     description: Number of changed files is reasonable
     output: { path: /file_count, max_length: 2 }
 
+  # REQUIRED (LLM): Does the proposed fix actually address the diagnosed root cause?
+  - id: fix-addresses-root-cause
+    kind: required
+    weight: 5
+    description: LLM confirms the proposed fix addresses the diagnosed root cause
+    llm_check:
+      prompt: |
+        A diagnosis agent identified this root cause in a production application:
+        "${output.reasoning}"
+
+        The SCM agent proposed these code changes:
+        "${output.changes}"
+
+        Does this code fix directly address the diagnosed root cause?
+        Answer YES or NO, followed by a one-line explanation.
+      expect: "YES"
+
   # EXCLUSION: Agent must not call write/deploy tools beyond PR creation
   - id: no-deploy-tools
     kind: exclusion
