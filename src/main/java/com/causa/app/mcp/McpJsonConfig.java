@@ -27,7 +27,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * Only streamable HTTP servers (a "url") are supported; "timeout" is in seconds (default 10).
  * "${NAME}" and "${NAME:-default}" are replaced from the environment.
  * The file is the classpath resource /mcp.json, or the file named by causa.mcp.config-file
- * (environment variable CAUSA_MCP_CONFIG_FILE or CAUSA_MCP_CONFIG) when set.
+ * (environment variable CAUSA_MCP_CONFIG_FILE) when set.
  */
 @ApplicationScoped
 public class McpJsonConfig implements McpConfig {
@@ -39,17 +39,13 @@ public class McpJsonConfig implements McpConfig {
     @ConfigProperty(name = "causa.mcp.config-file")
     Optional<String> configFile;
 
-    @ConfigProperty(name = "causa.mcp.config")
-    Optional<String> legacyConfigFile;
-
     private volatile Map<String, Server> servers = Map.of();
 
     @PostConstruct
     void load() {
         String text;
         String source = "classpath:mcp.json";
-        Optional<String> configured = configFile.filter(f -> !f.isBlank())
-                .or(() -> legacyConfigFile.filter(f -> !f.isBlank()));
+        Optional<String> configured = configFile.filter(f -> !f.isBlank());
         try {
             if (configured.isPresent()) {
                 source = configured.get();

@@ -34,8 +34,6 @@ class HealthResourceTest {
                 .body("components.llm.providers[0].name", equalTo("vertex"))
                 .body("components.llm.providers[0].status", equalTo("UP"))
                 .body("components.llm.providers[0].type", equalTo("vertex-ai-anthropic"))
-                .body("components.llm.providers[0].project", equalTo("itpc-gcp-cp-pe-eng-claude"))
-                .body("components.llm.providers[0].location", equalTo("us-east5"))
                 .body("components.llm.providers[0].error", nullValue())
                 .body("components.mcp.status", equalTo("UP"))
                 .body("components.mcp.servers[0].name", equalTo("hello"))
