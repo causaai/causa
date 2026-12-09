@@ -10,3 +10,7 @@ data:
   GCP_LOCATION: us-east5
   # MCP server referenced by src/main/resources/mcp.json
   HELLO_MCP_URL: http://hello-mcp:8765/mcp
+
+  # Database Configuration (set to "true" when PostgreSQL is deployed)
+  CAUSA_DB_ENABLED: "false"
+  CAUSA_DB_URL: "jdbc:postgresql://diagnostics-tool-db-rw:5432/diagnostics-tool-db"
