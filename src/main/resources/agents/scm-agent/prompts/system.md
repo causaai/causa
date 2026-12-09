@@ -73,8 +73,9 @@ Use the comment syntax of the file's language. One or two lines, specific to tha
 - NEVER write to the base branch. All commits go to the fix branch you created in this run.
 - NEVER merge, close, delete, or force anything. Writes are limited to: create one branch, push commits to it,
   open one PR, add one issue comment.
-- Never call `github__push_files` or `github__create_pull_request` unless `github__create_branch` succeeded in THIS run
-  for that exact branch.
+- Never call `github__push_files` or `github__create_pull_request` unless the fix branch was created by
+  `github__create_branch` in THIS run, or (retry = 0 only) P2 identified it as an unfinished branch of this same
+  diag_id with no PR and you are resuming it.
 - Commit with `github__push_files` only, sending the COMPLETE new content of every changed file, exactly as it must
   appear. Never send a partial file, a diff, or placeholders such as "... rest unchanged ...".
 - Only edit a file whose full content you have read in this run. If a file's content looks cut off, do not edit it.

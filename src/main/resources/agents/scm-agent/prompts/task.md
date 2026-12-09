@@ -28,11 +28,22 @@ Work through the phases in order. A phase marked STOP ends the run: go straight 
    (namespace, workload/container name, limits).
 4. Decide whether the issue is actionable (a concrete malfunction with observable signals). If not: `FAILED`. STOP.
 
-## P2: Check for an existing PR  (only when retry = 0)
-- retry = 0: `github__list_pull_requests` (`state: "open"`) and look for a head branch starting with
-  `causa/fix-<diag_id>`, or a title/body that references this issue URL or `#<number>`.
-  If you find one: `SUCCESS` with `pr_url` = that PR and `tests_passed: "NA"`. Make NO writes. STOP.
-- retry = 1: skip this check. You will always create a new branch and PR.
+## P2: Check for existing work  (only when retry = 0)
+- retry = 0:
+  1. **Open PR**: `github__list_pull_requests` (`state: "open"`) and look for a head branch starting with
+     `causa/fix-<diag_id>`, or a title/body that references this issue URL or `#<number>`.
+     If you find one: `SUCCESS` with `pr_url` = that PR and `tests_passed: "NA"`. Make NO writes. STOP.
+  2. **Unfinished run** (a branch was committed but no PR was opened): `github__list_branches` and look for branches
+     named `causa/fix-<diag_id>` or `causa/fix-<diag_id>-r<N>` that have no PR (open or closed; check with
+     `github__list_pull_requests`, `state: "all"`, `head: "<owner>:<branch>"`). For the newest such branch, run
+     `github__list_commits` on it and check whether it has commits whose message contains `(<diag_id>)` that are not
+     on the base branch.
+     If it does: **resume it**. Do not create a new branch. Use it as the fix branch, still run P3–P5 (you need the
+     analysis for the PR), read its changed files from that branch, and continue at P7 with only the commits still
+     missing (e.g. the temporary mitigation), then P8 onwards. Say in the PR body that the branch was resumed from an
+     earlier run.
+     If no such branch exists: continue normally.
+- retry = 1: skip these checks. You will always create a new branch and PR.
 
 ## P3: Explore the repository  (skill: repo-navigation-mcp)
 Map the repository from its root: stack, every source package, runtime configuration, and **all** deployment
@@ -58,9 +69,11 @@ switch, read the code behind it. Then classify every finding from P4 and P5 as *
 If nothing in code or configuration explains the final symptom or the main signal: `FAILED`, no writes. STOP.
 
 ## P6: Create the branch  (skill: pr-authoring)
+Skip this phase if P2 resumed an existing branch.
 Branch name `causa/fix-<diag_id>`. Create it with `github__create_branch` from `{{base_branch}}`.
-If the branch already exists (possible when retry = 1), append `-r2`, `-r3`, … until creation succeeds
-(check with `github__list_branches` if needed). If creation is refused for any other reason: `FAILED`. STOP.
+If the branch already exists, append `-r2`, `-r3`, … until creation succeeds (check with `github__list_branches` if
+needed). With retry = 0 that only happens for branches P2 decided not to resume (e.g. they already have a PR).
+If creation is refused for any other reason: `FAILED`. STOP.
 
 ## P7: Commit the fixes
 Re-read each file you will change from the NEW branch (`ref: "refs/heads/<branch>"`) so you edit its exact current
