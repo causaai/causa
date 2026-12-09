@@ -84,9 +84,13 @@ public class LangChainMcpConnector implements McpConnector {
         Map.entry("github.add_issue_comment", "{\"html_url\":\"https://github.com/demo/app/issues/1#comment-1\"}"),
         Map.entry("github.search_code", "{\"items\":[{\"path\":\"src/Repo.java\"}]}"),
         Map.entry("github.actions_list", "{\"workflows\":{\"total_count\":0}}"),
-        Map.entry("kruize.list_recommendations", "{\"recommendation_model\":\"stability\",\"resource_scope\":\"under-provisioned\",\"recommendation_timestamp\":\"2026-12-09T10:00:00Z\"}"),
-        Map.entry("kruize.get_experiment_results", "{\"metrics\":{\"cpu_throttling_percent\":42.8}}"),
-        Map.entry("jafra.get_jvm_metrics", "{\"heapUsedPercent\":91.5,\"gcPauseP99Ms\":310}"),
+        Map.entry("kruize.list_recommendations", "{\"experiment_name\":\"causa-rca|Deployment|quarkus-perf|quarkus-perf\",\"recommendation_model\":\"stability\",\"term\":\"flex\",\"resource_scope\":\"under-provisioned\",\"recommendation_timestamp\":\"2026-12-09T10:00:00Z\",\"current_config\":{\"cpu_request\":\"250m\",\"cpu_limit\":\"500m\",\"memory_request\":\"256Mi\",\"memory_limit\":\"512Mi\"},\"recommended_config\":{\"cpu_request\":\"600m\",\"cpu_limit\":\"1000m\",\"memory_request\":\"512Mi\",\"memory_limit\":\"768Mi\"}}"),
+        Map.entry("kruize.get_experiment_results", "{\"cpu_throttling_percent\":42.8,\"memory_rss_peak\":\"498Mi\",\"memory_utilization_percent\":97.2}"),
+        Map.entry("jafra.get_jvm_metrics", "{\"gc_pause_time_ms_p99\":310,\"jvm_heap_used_percent\":91.5}"),
+        Map.entry("kruize.get_recommendation", "{\"experiment_name\":\"causa-rca|Deployment|quarkus-perf|quarkus-perf\",\"recommendation_model\":\"stability\",\"term\":\"flex\",\"resource_scope\":\"under-provisioned\",\"recommendation_timestamp\":\"2026-12-09T10:00:00Z\",\"current_config\":{\"cpu_request\":\"250m\",\"cpu_limit\":\"500m\",\"memory_request\":\"256Mi\",\"memory_limit\":\"512Mi\"},\"recommended_config\":{\"cpu_request\":\"600m\",\"cpu_limit\":\"1000m\",\"memory_request\":\"512Mi\",\"memory_limit\":\"768Mi\"}}"),
+        Map.entry("kubernetes.list_pods", "{\"pods\":[{\"name\":\"quarkus-perf-d975787cf-fwmrd\",\"status\":\"Running\",\"containers\":[\"quarkus-perf\"]}]}"),
+        Map.entry("kubernetes.get_pod_logs", "2026-12-09T09:54:12Z WARN  [io.netty.util.concurrent] EventLoop execution delayed by 285ms due to CPU throttling\n2026-12-09T09:58:41Z WARN  [jvm.gc] G1 Evacuation Pause (young) exceeded target pause time (310ms); heap near limit (468MB/512MB)"),
+        Map.entry("jafra.list_metrics", "{\"metrics\":[\"cpu_throttling_percent\",\"memory_rss_peak\",\"gc_pause_time_ms_p99\"]}"),
         Map.entry("hello.say_hello", "Hello! Nice to meet you.")
     );
 
