@@ -24,4 +24,15 @@ public class GlobalExceptionMapper {
             .entity(ErrorResponse.of(400, "Configuration Error", exception.getMessage()))
             .build();
     }
+
+    @ServerExceptionMapper
+    public Response handleInvalidPaginationException(InvalidPaginationException exception) {
+        log.debug("Invalid pagination parameter")
+            .field("message", exception.getMessage())
+            .log();
+
+        return Response.status(Response.Status.BAD_REQUEST)
+            .entity(ErrorResponse.of(400, "Bad Request", exception.getMessage()))
+            .build();
+    }
 }
