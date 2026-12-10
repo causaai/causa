@@ -26,7 +26,7 @@ Worker agents (diagnosis, performance, scm) do the domain work. The Orchestrator
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Shape | Plain CDI bean (`OrchestratorAgent`), **not** an `AgentInstance`, never registered in `AgentRegistry` | `AgentBuilder` requires an LLM, prompts and schemas; the orchestrator has none. Keeps PR #309 code untouched |
+| Shape | Plain CDI bean (`WorkflowOrchestrator`), **not** an `AgentInstance`, never registered in `AgentRegistry` | `AgentBuilder` requires an LLM, prompts and schemas; the orchestrator has none. Keeps PR #309 code untouched |
 | Where it lives | `com.causa.app.orchestrator`, resources in `src/main/resources/orchestrator/` (outside `agents/`) | `AgentRegistry` only scans `agents/`, so it never tries to build the orchestrator |
 | Routing | **Deterministic workflows** from `DEMO_*.yaml` | Demo paths are fixed; no LLM, no `SupervisorAgent` |
 | Calling workers | `AgentRegistry.find(name).run(JsonNode)` behind `AgentInvocationGateway` | The existing framework's only invoke path |
@@ -49,7 +49,7 @@ Worker agents (diagnosis, performance, scm) do the domain work. The Orchestrator
 ```
  Triggers                      Orchestrator (com.causa.app.orchestrator)          Existing (unchanged)
 ┌───────────────────┐        ┌──────────────────────────────────────┐        ┌────────────────────────┐
-│ Demo2Poller       │───────►│ OrchestratorAgent                    │        │ AgentRegistry.find()   │
+│ Demo2Poller       │───────►│ WorkflowOrchestrator                    │        │ AgentRegistry.find()   │
 │  (timer, off)     │        │  dedupe → map → load → seed → run    │        │   ├─ diagnosis  (todo) │
 │ REST              │───────►│            │                         │        │   ├─ performance(todo) │
 │  /api/orchestrator│        │            ▼                         │ invoke │   └─ scm        (todo) │
@@ -87,7 +87,7 @@ else → rejected (OrchestratorException → HTTP 400)
 
 ```
 ALERT
-  → OrchestratorAgent: dedupe on alert_fingerprint, seed handoff, correlationId
+  → WorkflowOrchestrator: dedupe on alert_fingerprint, seed handoff, correlationId
   → step 1  agent diagnosis                    → diagnosis_json
   → step 2  action create_github_issue         → github_issue_ref   (requires diagnosis_json)
   → step 3  agent scm, changeKind=CODE         → pr_url             (requires github_issue_ref, diagnosis_json)
@@ -228,7 +228,7 @@ Package `com.causa.app.orchestrator`. No existing agent, MCP, spec or validation
 
 | Component | Does | Does not |
 |-----------|------|----------|
-| `OrchestratorAgent` | One run: map trigger, take the dedupe lock, seed the handoff, run the engine, release the lock in `finally` | Use an LLM or MCP; register itself in the registry |
+| `WorkflowOrchestrator` | One run: map trigger, take the dedupe lock, seed the handoff, run the engine, release the lock in `finally` | Use an LLM or MCP; register itself in the registry |
 | `TriggerMapper` | Trigger → workflow name | |
 | `WorkflowDefinitionLoader`, `WorkflowDefinition`, `WorkflowStep` | Load and validate `DEMO_*.yaml` | Load `agent.yaml` |
 | `HandoffBag` | Shared state between steps, typed keys | |
@@ -564,7 +564,7 @@ Done (first cut):
 3. `WorkerInvoker` / `RegistryWorkerInvoker`, `AgentInvocationGateway`
 4. `WorkflowEngine` (requires, retry, abort, `continueWhen`, issue action)
 5. `IssueCreator` stub, `IssueBodyBuilder`, in-memory `DedupeService`
-6. `OrchestratorAgent`, `Demo2Poller`, `OrchestratorResource`
+6. `WorkflowOrchestrator`, `Demo2Poller`, `OrchestratorResource`
 7. `DEMO_1.yaml`, `DEMO_2.yaml`, `causa.orchestrator.*` config, `quarkus-scheduler`
 
 Checked with throwaway tests using fake workers (since deleted): both demos reach `pr_url`, `NO_ACTION`, `SKIPPED_DUPLICATE`, retry-once-then-abort, and "agent not available" against the real registry.
@@ -589,7 +589,7 @@ Alertmanager → POST /api/v1/webhooks/alerts → WebhookController
 
 When the alert code is added to this branch:
 
-1. Replace the `diagnosticService.triggerDiagnostics(alert)` call with `OrchestratorAgent.run("ALERT", input)`. `ALERT` already maps to `DEMO_1`, so the orchestrator needs no change.
+1. Replace the `diagnosticService.triggerDiagnostics(alert)` call with `WorkflowOrchestrator.run("ALERT", input)`. `ALERT` already maps to `DEMO_1`, so the orchestrator needs no change.
 2. Build `input` from the accepted `Alert`: `alert_fingerprint` (the alert's cooldown key or id), `target_workload` (workload name), and namespace plus the alert payload.
 3. Return the run status (or run id) in the webhook response instead of a diagnostic id.
 4. Make `diagnosis` a worker in the registry (for example by wrapping `DiagnosticService`), because DEMO_1 step 1 calls it through `AgentRegistry`.
