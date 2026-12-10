@@ -1,0 +1,7 @@
+{
+  "repository_url": "https://github.com/shekhar316/quarkus-perf-sample-app.git",
+  "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+  "base_branch": "main",
+  "create_pr": true,
+  "retry": 0
+}

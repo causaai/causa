@@ -13,5 +13,10 @@ public interface McpConfig {
         String url();
 
         Duration timeout();
+
+        /** HTTP headers sent with every request to the server, e.g. Authorization. Values may hold secrets: never log them. */
+        default Map<String, String> headers() {
+            return Map.of();
+        }
     }
 }
