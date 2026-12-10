@@ -108,9 +108,21 @@ public class McpJsonConfig implements McpConfig {
             throw new SpecException("mcp server '" + name + "': \"timeout\" must be a positive number of seconds");
         }
         Duration timeout = t == null ? DEFAULT_TIMEOUT : Duration.ofMillis((long) (t.asDouble() * 1000));
+        Map<String, String> headers = new LinkedHashMap<>();
+        JsonNode h = node.get("headers");
+        if (h != null && h.isObject()) {
+            h.fields().forEachRemaining(entry -> {
+                String val = substitute(name, entry.getValue().asText(""), env);
+                if (!val.isBlank() && !val.equals("Bearer ")) {
+                    headers.put(entry.getKey(), val);
+                }
+            });
+        }
+        Map<String, String> immutableHeaders = Map.copyOf(headers);
         return new Server() {
             public String url() { return url; }
             public Duration timeout() { return timeout; }
+            public Map<String, String> headers() { return immutableHeaders; }
         };
     }
 

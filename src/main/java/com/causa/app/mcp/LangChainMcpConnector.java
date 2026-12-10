@@ -130,10 +130,13 @@ public class LangChainMcpConnector implements McpConnector {
     }
 
     private static McpClient connect(String server, McpConfig.Server cfg) {
-        StreamableHttpMcpTransport transport = StreamableHttpMcpTransport.builder()
+        StreamableHttpMcpTransport.Builder transportBuilder = StreamableHttpMcpTransport.builder()
                 .url(cfg.url())
-                .timeout(cfg.timeout())
-                .build();
+                .timeout(cfg.timeout());
+        if (cfg.headers() != null && !cfg.headers().isEmpty()) {
+            transportBuilder.customHeaders(cfg.headers());
+        }
+        StreamableHttpMcpTransport transport = transportBuilder.build();
         McpClient client = DefaultMcpClient.builder()
                 .key(server)
                 .clientName("causa-app")

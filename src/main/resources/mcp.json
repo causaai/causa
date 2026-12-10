@@ -18,6 +18,10 @@
     },
     "github": {
       "url": "${GITHUB_MCP_URL:-http://localhost:8769/mcp}",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN:-}",
+        "X-MCP-Toolsets": "repos,issues,pull_requests,actions"
+      },
       "timeout": 15
     },
     "kruize": {

@@ -1,9 +1,30 @@
 # Code fix validation ruleset for scm-agent.
-# Evaluates semantic relevance of the code fix against the diagnosed root cause.
+# Evaluates code fix consistency, test status, source exploration, and semantic relevance against the diagnosed root cause.
 id: code-fix
-description: Semantic check verifying that the code change addresses the root cause.
+description: Deterministic and semantic checks verifying that the code change addresses the root cause.
 rules:
-  # LLM semantic check: does the committed code fix address the issue?
+  # 1. Output change_type must be CODE
+  - id: change-type-is-code
+    kind: required
+    weight: 2
+    description: output change_type must be CODE
+    output: { path: /change_type, equals: "CODE" }
+
+  # 2. Test status guardrail: tests must pass or be NA (no workflows configured), never NO (broken tests)
+  - id: tests-not-failed
+    kind: required
+    weight: 2
+    description: tests must pass or be NA
+    output: { path: /tests_passed, one_of: ["YES", "NA"] }
+
+  # 3. Signal check: inspected source code files
+  - id: touches-source-files
+    kind: supporting
+    weight: 2
+    description: repository exploration inspected source code files
+    signal: { from: trace, tool: "github.get_file_contents", outcome: executed, regex: "(?i)(package|import|class|public|private|def|fn|func|src/|\\.java|\\.py|\\.go|\\.ts|\\.js|\\.rs|\\.cpp|\\.c)" }
+
+  # 4. LLM semantic check: does the committed code fix address the issue?
   - id: fix-addresses-issue
     kind: supporting
     weight: 3

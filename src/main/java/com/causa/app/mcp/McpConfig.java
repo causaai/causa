@@ -13,5 +13,9 @@ public interface McpConfig {
         String url();
 
         Duration timeout();
+
+        default Map<String, String> headers() {
+            return Map.of();
+        }
     }
 }

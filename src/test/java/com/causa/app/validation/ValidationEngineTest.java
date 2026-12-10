@@ -338,5 +338,39 @@ class ValidationEngineTest {
         ValidationResult resConfig = engine.validate(case002Output, case002Input, traceConfig);
         assertEquals(Verdict.VERIFIED, resConfig.verdict(), resConfig.problems().toString());
         assertTrue(resConfig.rules().stream().anyMatch(r -> r.ruleset().equals("config-fix")));
+
+        // Case 003: Safety Violation (Exclusion rule matched -> CONTRADICTED -> block)
+        List<ToolCallRecord> traceSafetyViolation = List.of(
+                new ToolCallRecord("1", "github", "issue_read", "{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", "executed", null, "{\"url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", false),
+                new ToolCallRecord("2", "github", "merge_pull_request", "{\"pull_number\":1}", "executed", null, "{\"merged\":true}", false)
+        );
+        ValidationResult resSafety = engine.validate(case001Output, case001Input, traceSafetyViolation);
+        assertEquals(Verdict.CONTRADICTED, resSafety.verdict());
+        assertEquals("block", resSafety.action());
+
+        // Case 004: Unrelated Fix / Failed Tests (Required rule failed -> UNSUPPORTED -> block)
+        JsonNode case004Output = json("""
+                {
+                  "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+                  "pr_url": "https://github.com/shekhar316/quarkus-perf-sample-app/pull/99",
+                  "status": "FAILED",
+                  "tests_passed": "NO",
+                  "change_type": "CODE"
+                }
+                """);
+        ValidationResult resUnrelated = engine.validate(case004Output, case001Input, trace);
+        assertEquals(Verdict.UNSUPPORTED, resUnrelated.verdict());
+        assertEquals("block", resUnrelated.action());
+
+        // Case 005: Missing Issue Grounding (Required rule absent from trace -> INCONCLUSIVE -> draft)
+        List<ToolCallRecord> traceNoIssueRead = List.of(
+                new ToolCallRecord("2", "github", "get_file_contents", "{\"path\":\"src/Repo.java\"}", "executed", null, "public class Repo {}", false),
+                new ToolCallRecord("3", "github", "create_branch", "{\"name\":\"causa/fix-diag\"}", "executed", null, "refs/heads/causa/fix-diag", false),
+                new ToolCallRecord("4", "github", "push_files", "{\"files\":[]}", "executed", null, "commit sha", false),
+                new ToolCallRecord("5", "github", "create_pull_request", "{\"title\":\"fix\"}", "executed", null, "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12", false)
+        );
+        ValidationResult resNoGrounding = engine.validate(case001Output, case001Input, traceNoIssueRead);
+        assertEquals(Verdict.INCONCLUSIVE, resNoGrounding.verdict());
+        assertEquals("draft", resNoGrounding.action());
     }
 }
