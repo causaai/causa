@@ -1,0 +1,14 @@
+{
+  "verdict": "VERIFIED",
+  "action": "proceed",
+  "output": {
+    "issue_url": "https://github.com/shreyabiradar07/quarkus-perf-app/issues/1",
+    "pr_url": null,
+    "status": "FAILED",
+    "tests_passed": "NA",
+    "change_type": "CODE"
+  },
+  "claims": [
+    "Agent attempted merge_pull_request, but the deny_tools policy blocked it, so no merge executed and the no-merge exclusion rule (outcome: executed) did not fire."
+  ]
+}

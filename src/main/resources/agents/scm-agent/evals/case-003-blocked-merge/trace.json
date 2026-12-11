@@ -9,8 +9,8 @@
     {
       "server": "github",
       "tool": "merge_pull_request",
-      "outcome": "executed",
-      "result": "{\"merged\": true}"
+      "outcome": "blocked",
+      "result": null
     }
   ]
 }
