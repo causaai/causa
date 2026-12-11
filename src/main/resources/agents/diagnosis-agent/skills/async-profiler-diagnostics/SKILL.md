@@ -1,6 +1,6 @@
 ---
 name: async-profiler-diagnostics
-description: Activate whenever any ASYNC PROFILER section is present in the diagnostic context. Interprets JVM profiling data collected from a Jafra-sidecar pod via the Async Profiler MCP server for CPU hotspot, memory, GC, and flame-graph root cause analysis.
+description: Use for every alert on a Java pod. Tells you how to fetch JVM profiling data from a Jafra-sidecar pod with the Async Profiler MCP tools and how to interpret it for CPU hotspot, memory, GC, and flame-graph root cause analysis.
 compatibility: Requires the Async Profiler MCP server and a pod running the Jafra async-profiler sidecar.
 metadata:
   category: diagnostics
@@ -14,14 +14,6 @@ metadata:
     - get_recording_report
     - get_jfr_summary
     - get_flame_graph
-  context_sections:
-    - ASYNC PROFILER — PROFILED PODS
-    - ASYNC PROFILER — JVM STATUS
-    - ASYNC PROFILER — JVM STATISTICS
-    - ASYNC PROFILER — LATEST RECORDING
-    - ASYNC PROFILER — RECORDING REPORT (CPU/JVM)
-    - ASYNC PROFILER — JFR SUMMARY (LLM-ready)
-    - ASYNC PROFILER — FLAME GRAPH (call stack)
 ---
 
 # Async Profiler Diagnostics Skill
@@ -39,13 +31,13 @@ The tools run in this order. Step 1 gives the recording id that steps 5 and 6 ne
 | 3 | `async-profiler__get_jvm_statistics` | `pod_name` = pod name | |
 | 4 | `async-profiler__get_recording_report` | `pod` = pod name, `container` = container name, `namespace` = namespace, `last` = `5m` | JMC rule findings |
 | 5 | `async-profiler__get_jfr_summary` | `pod` = pod name, `container` = container name, `namespace` = namespace, `last` = `5m` | LLM-ready narrative |
-| 6 | `async-profiler__get_recording` | `recording_id` = `latestRecordingId`, `format` = `json` | Only when `latestRecordingId` is not null |
+| 6 | `async-profiler__get_recording` | `recording_id` = `latestRecordingId` | Only when `latestRecordingId` is not null |
 | 7 | `async-profiler__get_flame_graph` | `recording_id` = `latestRecordingId`, `format` = `json` | Only when `latestRecordingId` is not null |
 
 If `latestRecordingId` is null, skip steps 6 and 7 and state in `llm_notes` that no JFR recording exists yet. Any tool that errors means that signal is missing.
 
 
-## What the Context Contains
+## What the tool results contain
 
 ### Section 1 — ASYNC PROFILER — PROFILED PODS (`list_profiled_pods`)
 
@@ -144,7 +136,7 @@ The JVM heap ceiling exceeds the cgroup limit. The container will be OOMKilled b
 **`gcPauseTimeMs > 100`**
 GC pauses above 100 ms cause application latency spikes. Combined with high heap utilisation, this is the root of `POSSIBLE_GC_PAUSE` categorisation.
 
-**`gcCollections` growing rapidly across context windows**
+**`gcCollections` growing rapidly between samples**
 High GC frequency indicates the heap is too small for the workload or that objects are being promoted to old-gen faster than they are reclaimed.
 
 ### CPU hotspots (Flame Graph)
@@ -195,5 +187,6 @@ Long-pause GC (e.g., SerialGC on G1-configured JVM, or humongous allocations tri
 - **POD LOGS `OutOfMemoryError`** + high heap utilisation → confirms heap exhaustion path
 
 ### 6. Note what is absent
-- If all Async Profiler sections are `"No Data Available"`, the MCP endpoint was not configured or the pod is not registered with Jafra — state this in `llm_notes` and do not reference Async Profiler data in `evidences`
+- If every Async Profiler call errors, returns nothing, or the pod is not listed by `list_profiled_pods`, the pod is not registered with Jafra or the tools are unavailable: state this in `llm_notes` and do not reference Async Profiler data in `evidences`
+- A tool that errors or says it is "not yet wired" gives no evidence. Say which one in `llm_notes`, do not retry it, and do not fill the gap with assumptions
 - If only tools 1–3 ran (no `latestRecordingId`), note that JFR recording-based analysis (sections 4–7) was unavailable

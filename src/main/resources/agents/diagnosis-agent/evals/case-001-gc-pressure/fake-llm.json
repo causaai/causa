@@ -12,8 +12,7 @@
         {
           "tool": "kubernetes.events_list",
           "args": {
-            "namespace": "quarkus-bench",
-            "fieldSelector": "involvedObject.name=quarkus-perf-app-6d9f7b8c5-x2k4q"
+            "namespace": "quarkus-bench"
           }
         },
         {
@@ -22,17 +21,25 @@
             "name": "quarkus-perf-app-6d9f7b8c5-x2k4q",
             "namespace": "quarkus-bench",
             "container": "quarkus-perf-container",
-            "previous": "false",
-            "tailLines": "25"
+            "previous": false,
+            "tail": 25
           }
         },
         {
           "tool": "prometheus.query",
-          "args": {}
+          "args": {
+            "query": "container_memory_working_set_bytes{namespace=\"quarkus-bench\",pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\",container=\"quarkus-perf-container\"}",
+            "timestamp": "2026-12-09T09:58:41Z"
+          }
         },
         {
           "tool": "prometheus.range_query",
-          "args": {}
+          "args": {
+            "query": "container_memory_working_set_bytes{namespace=\"quarkus-bench\",pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\",container=\"quarkus-perf-container\"}",
+            "start_time": "2026-12-09T09:43:41Z",
+            "end_time": "2026-12-09T09:58:41Z",
+            "step": "60s"
+          }
         },
         {
           "tool": "async-profiler.list_profiled_pods",
@@ -45,16 +52,16 @@
         "issue_title": "Unbounded in-memory cache is exhausting the heap and causing long GC pauses",
         "issue_summary": "The app keeps storing data in memory without ever clearing it, so it is slowing down and running out of room.",
         "issue_description": "The application keeps more and more data in memory and never releases it. Over time it gets slower and it is close to being stopped by the system.",
-        "technical_description": "Container working set is 498Mi against a 512Mi limit and rose monotonically over 15 minutes (call#5). Jafra reports heap utilisation 91.4% (468/512 MB) with a 310 ms GC pause and 212 collections (call#7). The log shows a G1 young pause over target with the heap near its limit (call#3). The flame graph attributes 34% of samples to OrderCache.put (call#8). The pod has 0 restarts and no OOMKilled event, so the process has not been killed yet.",
+        "technical_description": "Container working set is 498Mi against a 512Mi limit and rose monotonically over 15 minutes. Jafra reports heap utilisation 91.4% (468/512 MB) with a 310 ms GC pause and 212 collections. The log shows a G1 young pause over target with the heap near its limit. The flame graph attributes 34% of samples to OrderCache.put. The pod has 0 restarts and no OOMKilled event, so the process has not been killed yet.",
         "anomaly_type": "POSSIBLE_GC_PAUSE",
         "root_cause": "OrderCache.put keeps adding entries with no eviction, so old-gen usage grows until G1 cannot reclaim it. GC pauses reach 310 ms and the container working set approaches its 512Mi cgroup limit. No OOMKilled event or exit code 137 exists, so this is GC pressure rather than an OOM kill.",
         "supporting_logs": [
           "2026-12-09T09:58:41Z WARN  [jvm.gc] G1 Evacuation Pause (young) exceeded target pause time (310ms); heap near limit (468MB/512MB)"
         ],
         "evidences": [
-          "call#4 prometheus.query: container_memory_working_set_bytes = 522190848 (498Mi) vs limit 512Mi at 2026-12-09T09:58:41Z",
-          "call#7 async-profiler.get_jvm_statistics: heapUtilisationPct=91.4, gcPauseTimeMs=310",
-          "call#8 async-profiler.get_flame_graph: com.example.cache.OrderCache.put holds 34% of samples"
+          "container_memory_working_set_bytes = 522190848 (498Mi) vs limit 512Mi at 2026-12-09T09:58:41Z",
+          "heapUtilisationPct=91.4, gcPauseTimeMs=310",
+          "com.example.cache.OrderCache.put holds 34% of samples"
         ],
         "recommendations": [
           {

@@ -34,6 +34,21 @@ evals/                          2 recorded cases: input, trace, scripted LLM tur
 2. Reads `output.validation.verdict` / `action`. Open the GitHub issue unless the action is `block`; label it for review when it is `draft`.
 3. Passes the diagnosis and the issue to the SCM agent.
 
+## Sample request and response
+`evals/live-oom-killed/input.json` is a request and `evals/live-oom-killed/output.json` is the full, unedited response of a live run on the `kind-causa-rca` cluster (pod `quarkus-perf`, OOMKilled). Only the long tool results in `toolCalls[].result` are shortened. Read `output.validation`.
+
+The response is laid out like Causa's `GET /api/v1/diagnostics/{id}`, so a result always says which alert it belongs to:
+
+| Field | Value |
+|---|---|
+| `status` | `COMPLETED` (a failed run returns 400, 422 or 502 instead) |
+| `alert_id`, `alert_name`, `severity`, `alert_received_at` | Echoed from the request (`alert_timestamp` becomes `alert_received_at`). Copied by code, not written by the model. |
+| `workload_info` | `pod_name`, `workload_name`, `namespace`, `cluster_name` (from `cluster`), `workload_type`, echoed from the request |
+| `output` | The RCA. `rca_confidence_score` (number) and `confidence_summary` (the summary text) are two separate fields, as in Causa. `output.validation` is the verdict, score, action and per-rule results. |
+| `attempts`, `toolCalls`, `validation` | Model calls used, every tool call attempted, and the validation result (the same verdict as `output.validation`) |
+
+Fields the request left unset (`alert_id`, `severity`, `alert_timestamp`, `cluster`, `workload_name`, `workload_type`, which fall back to `(none)` / `(unknown)` in the input schema) are left out of the response. There is no `id`: the agent stores nothing, so the orchestrator assigns it. The model still returns `confidence_summary` as one object (`{rca_confidence_score, summary_text}`, as in Causa's prompt); the agent splits it afterwards, so the output schema and prompt are unchanged.
+
 ## Validation
 The engine evaluates every listed ruleset on every output and has no switch on `anomaly_type`. Causa's `oom-killed.yml` has a required rule "exit code 137 or OOMKilled", which would fail every GC diagnosis, and Causa's rules read signals (`heap.after.gc.ratio`) that this engine does not extract. They are kept in `rulesets/reference/` and are not loaded.
 

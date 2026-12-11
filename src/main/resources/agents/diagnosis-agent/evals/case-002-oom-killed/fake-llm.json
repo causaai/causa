@@ -12,8 +12,7 @@
         {
           "tool": "kubernetes.events_list",
           "args": {
-            "namespace": "payments",
-            "fieldSelector": "involvedObject.name=payments-api-7d9f"
+            "namespace": "payments"
           }
         }
       ]
@@ -23,15 +22,15 @@
         "issue_title": "payments-api was killed for exceeding its 256Mi memory limit",
         "issue_summary": "The app ran out of memory and was stopped by the system, and it has restarted four times.",
         "issue_description": "The application used more memory than it was allowed and the system stopped it. It has been restarting repeatedly since.",
-        "technical_description": "POD_STATUS shows the container terminated with reason OOMKilled and exit code 137, with a restart count of 4 and a 256Mi memory limit (call#1). The event stream records an OOMKilling event for the java process at 2026-12-09T09:55:10Z (call#2). Prometheus and Jafra data were not collected, so heap size and GC behaviour are unknown.",
+        "technical_description": "POD_STATUS shows the container terminated with reason OOMKilled and exit code 137, with a restart count of 4 and a 256Mi memory limit. The event stream records an OOMKilling event for the java process at 2026-12-09T09:55:10Z. Prometheus and Jafra data were not collected, so heap size and GC behaviour are unknown.",
         "anomaly_type": "OOM_KILLED",
         "root_cause": "The java process exceeded the 256Mi cgroup memory limit and the kernel killed it with SIGKILL (exit code 137), confirmed by the OOMKilling event. Four restarts show the condition repeats. Without heap or profiler data the underlying consumer of memory cannot be identified.",
         "supporting_logs": [
           "No direct supporting logs present"
         ],
         "evidences": [
-          "call#1 kubernetes.pods_get: Reason OOMKilled, Exit Code 137, Restart Count 4, memory limit 256Mi",
-          "call#2 kubernetes.events_list: [Warning] 2026-12-09T09:55:10Z OOMKilling - exit code 137"
+          "Reason OOMKilled, Exit Code 137, Restart Count 4, memory limit 256Mi",
+          "[Warning] 2026-12-09T09:55:10Z OOMKilling - exit code 137"
         ],
         "recommendations": [
           {

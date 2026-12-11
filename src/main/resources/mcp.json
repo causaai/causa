@@ -5,15 +5,15 @@
       "timeout": 10
     },
     "kubernetes": {
-      "url": "${K8S_MCP_URL:-http://localhost:8766/mcp}",
-      "timeout": 15
+      "url": "${KUBERNETES_MCP_URL:-http://kubernetes-mcp-server:8080/mcp}",
+      "timeout": 5
     },
     "prometheus": {
-      "url": "${PROMETHEUS_MCP_URL:-http://localhost:8767/mcp}",
+      "url": "${PROMETHEUS_MCP_URL:-http://prometheus-mcp-server:8080/mcp}",
       "timeout": 15
     },
     "async-profiler": {
-      "url": "${ASYNC_PROFILER_MCP_URL:-http://localhost:8768/mcp}",
+      "url": "${ASYNC_PROFILER_MCP_URL:-http://jafra-mcp:8083/mcp}",
       "timeout": 15
     },
     "github": {

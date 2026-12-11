@@ -15,8 +15,7 @@
       "server": "kubernetes",
       "tool": "events_list",
       "args": {
-        "namespace": "quarkus-bench",
-        "fieldSelector": "involvedObject.name=quarkus-perf-app-6d9f7b8c5-x2k4q"
+        "namespace": "quarkus-bench"
       },
       "result": "[Normal] 2026-12-09T09:10:02Z: Started - Started container quarkus-perf-container"
     },
@@ -28,8 +27,8 @@
         "name": "quarkus-perf-app-6d9f7b8c5-x2k4q",
         "namespace": "quarkus-bench",
         "container": "quarkus-perf-container",
-        "previous": "false",
-        "tailLines": "25"
+        "previous": false,
+        "tail": 25
       },
       "result": "2026-12-09T09:58:41Z WARN  [jvm.gc] G1 Evacuation Pause (young) exceeded target pause time (310ms); heap near limit (468MB/512MB)"
     },
@@ -48,7 +47,7 @@
       "server": "prometheus",
       "tool": "range_query",
       "args": {
-        "query": "container_memory_working_set_bytes{...}",
+        "query": "container_memory_working_set_bytes{namespace=\"quarkus-bench\",pod=\"quarkus-perf-app-6d9f7b8c5-x2k4q\",container=\"quarkus-perf-container\"}",
         "start_time": "2026-12-09T09:43:41Z",
         "end_time": "2026-12-09T09:58:41Z",
         "step": "60s"
