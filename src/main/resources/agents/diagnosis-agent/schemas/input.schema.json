@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DiagnosisInput",
+  "description": "Enriched alert from the orchestrator. Fields mirror Causa's Alert / WorkloadInfo / AlertMetadata.",
+  "type": "object",
+  "required": ["alert_name", "namespace", "pod_name", "container_name"],
+  "additionalProperties": false,
+  "properties": {
+    "alert_id": { "type": "string", "default": "(none)", "description": "Alert id, e.g. alrt_..." },
+    "alert_name": { "type": "string", "minLength": 1, "description": "Prometheus alert name, e.g. ContainerHighMemory." },
+    "severity": { "type": "string", "default": "critical", "description": "critical | warning | info." },
+    "alert_timestamp": {
+      "type": "string",
+      "default": "(unknown)",
+      "description": "ISO-8601 time the alert fired. Anchors the Prometheus queries; when unknown, use the current time."
+    },
+    "cluster": { "type": "string", "default": "(unknown)" },
+    "namespace": { "type": "string", "minLength": 1 },
+    "pod_name": { "type": "string", "minLength": 1 },
+    "container_name": { "type": "string", "minLength": 1 },
+    "workload_name": { "type": "string", "default": "(unknown)", "description": "Deployment or owning workload name." },
+    "workload_type": { "type": "string", "default": "(unknown)", "description": "e.g. Deployment." },
+    "annotations": { "type": "string", "default": "(none)", "description": "Alert summary/description text from the alert annotations." }
+  }
+}

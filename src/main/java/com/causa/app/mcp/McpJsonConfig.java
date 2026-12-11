@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -104,7 +105,7 @@ public class McpJsonConfig implements McpConfig {
         }
         Map<String, Server> result = new LinkedHashMap<>();
         entries.fields().forEachRemaining(e -> result.put(e.getKey(), server(e.getKey(), e.getValue(), env)));
-        return Map.copyOf(result);
+        return Collections.unmodifiableMap(result);
     }
 
     private static Server server(String name, JsonNode node, Function<String, String> env) {
