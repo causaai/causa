@@ -27,6 +27,7 @@ public final class ToolSet {
     private final int maxToolCalls;
     private final int maxResultBytes;
     private final List<ToolCallRecord> trace = new ArrayList<>();
+    private final List<String> unavailable = new ArrayList<>();
     private final AtomicInteger executed = new AtomicInteger();
 
     public ToolSet(McpConnector connector, List<String> servers, ToolPolicy policy, int maxToolCalls, int maxResultBytes) {
@@ -55,17 +56,40 @@ public final class ToolSet {
     /** Separator in model-facing tool names; LLM APIs do not allow '.' in tool names. */
     public static final String SEP = "__";
 
-    /** Tools the model may see: advertised by the agent's servers and allowed by the policy. Names are "server__tool". */
+    /**
+     * Tools the model may see: advertised by the agent's servers and allowed by the policy. Names are "server__tool".
+     * A server that cannot be reached is skipped and recorded in the trace as an error (see {@link #unavailableServers()}),
+     * so the agent can still diagnose from the other sources. If no server at all is reachable, the failure is thrown.
+     */
     public List<ToolSpecification> visibleTools() {
         List<ToolSpecification> out = new ArrayList<>();
+        McpUnavailableException lastFailure = null;
         for (String server : servers) {
-            for (ToolSpecification spec : connector.listTools(server)) {
+            List<ToolSpecification> specs;
+            try {
+                specs = connector.listTools(server);
+            } catch (McpUnavailableException e) {
+                LOG.warnf("MCP server '%s' unavailable at tool discovery, continuing without it: %s", server, e.getMessage());
+                unavailable.add(server);
+                trace.add(new ToolCallRecord("discovery-" + server, server, "(tool discovery)", null, "error", e.getMessage(), null, false));
+                lastFailure = e;
+                continue;
+            }
+            for (ToolSpecification spec : specs) {
                 if (policy.isAllowed(server, spec.name())) {
                     out.add(spec.toBuilder().name(server + SEP + spec.name()).build());
                 }
             }
         }
+        if (lastFailure != null && unavailable.size() == servers.size()) {
+            throw lastFailure;
+        }
         return out;
+    }
+
+    /** Servers that could not be reached when the tools were listed. Their signals are missing for this run. */
+    public List<String> unavailableServers() {
+        return List.copyOf(unavailable);
     }
 
     /** Executes a model-facing call ("server__tool"). Always returns text for the model; see {@link #invoke}. */

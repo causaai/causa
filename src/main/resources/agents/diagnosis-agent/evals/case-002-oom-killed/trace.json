@@ -1,0 +1,23 @@
+{
+  "calls": [
+    {
+      "id": "call#1",
+      "server": "kubernetes",
+      "tool": "pods_get",
+      "args": {
+        "name": "payments-api-7d9f",
+        "namespace": "payments"
+      },
+      "result": "State: Terminated\nReason: OOMKilled\nExit Code: 137\nRestart Count: 4\nResource Limits: memory=256Mi\nname: payments-api-7d9f"
+    },
+    {
+      "id": "call#2",
+      "server": "kubernetes",
+      "tool": "events_list",
+      "args": {
+        "namespace": "payments"
+      },
+      "result": "[Warning] 2026-12-09T09:55:10Z: OOMKilling - Memory cgroup out of memory: Killed process (java), exit code 137"
+    }
+  ]
+}

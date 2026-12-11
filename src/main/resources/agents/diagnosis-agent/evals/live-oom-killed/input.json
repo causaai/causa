@@ -1,0 +1,13 @@
+{
+  "alert_id": "alrt_live0000000001",
+  "alert_name": "ContainerOOMKilled",
+  "severity": "critical",
+  "alert_timestamp": "2026-12-05T08:45:10Z",
+  "cluster": "kind-causa-rca",
+  "namespace": "causa-rca",
+  "pod_name": "quarkus-perf-67dbbbb5bd-jgjr6",
+  "container_name": "quarkus-perf",
+  "workload_name": "quarkus-perf",
+  "workload_type": "Deployment",
+  "annotations": "Container was OOMKilled"
+}

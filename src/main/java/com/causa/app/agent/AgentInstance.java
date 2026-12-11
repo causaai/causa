@@ -109,6 +109,11 @@ public final class AgentInstance {
 
         ToolSet tools = newToolSet();
         List<ToolSpecification> visible = servers.isEmpty() ? List.of() : tools.visibleTools();
+        if (!tools.unavailableServers().isEmpty()) {
+            messages.set(1, UserMessage.from(task + "\n\n# Unavailable sources\nThese MCP servers were unreachable at the start of this run: "
+                    + String.join(", ", tools.unavailableServers())
+                    + ". Treat their signals as missing: note them in `llm_notes` and lower the confidence accordingly."));
+        }
         int toolRounds = 0;
 
         List<String> lastErrors = List.of();
@@ -145,8 +150,8 @@ public final class AgentInstance {
             lastErrors = errors(outputSchema, parsed);
             if (lastErrors.isEmpty()) {
                 ValidationResult verdict = validation == null ? null : validation.validate(parsed, input, tools.trace());
-                JsonNode outputWithReport = withValidationReport(parsed, verdict);
-                AgentResult result = new AgentResult(spec.id(), spec.version(), outputWithReport, attempt, tools.trace(), verdict);
+                JsonNode outputWithReport = splitConfidence(withValidationReport(parsed, verdict));
+                AgentResult result = AgentResult.of(spec.id(), spec.version(), input, outputWithReport, attempt, tools.trace(), verdict);
                 if (verdict == null || verdict.verdict() == Verdict.VERIFIED) {
                     return result;
                 }
@@ -200,6 +205,31 @@ public final class AgentInstance {
         return parsed;
     }
 
+    /**
+     * Serves the confidence the way Causa's diagnostic response does: {@code rca_confidence_score} (number) and
+     * {@code confidence_summary} (the summary text) as two fields in place of the model's combined
+     * {@code confidence_summary} object. The model, the output schema and the rulesets keep the combined object.
+     * Output without that object is returned unchanged.
+     */
+    private static JsonNode splitConfidence(JsonNode output) {
+        JsonNode summary = output.get("confidence_summary");
+        if (!(output instanceof ObjectNode obj) || summary == null || !summary.isObject()
+                || !summary.has("rca_confidence_score") || !summary.has("summary_text")) {
+            return output;
+        }
+        ObjectNode result = JSON.createObjectNode();
+        obj.fields().forEachRemaining(e -> {
+            if (e.getKey().equals("confidence_summary")) {
+                result.set("rca_confidence_score", summary.get("rca_confidence_score"));
+                result.set("confidence_summary", summary.get("summary_text"));
+            } else {
+                result.set(e.getKey(), e.getValue());
+            }
+        });
+        return result;
+    }
+
+    /** Fills top-level properties that the input schema declares with a default. */
     private ObjectNode withDefaults(JsonNode rawInput) {
         ObjectNode copy = rawInput != null && rawInput.isObject()
                 ? ((ObjectNode) rawInput).deepCopy()
@@ -232,7 +262,24 @@ public final class AgentInstance {
     static String stripFence(String text) {
         String t = text.strip();
         Matcher m = FENCE.matcher(t);
-        return m.find() ? m.group(1).strip() : t;
+        if (m.find()) {
+            return m.group(1).strip();
+        }
+        if (t.startsWith("{")) {
+            return t;
+        }
+        // Models often narrate before the JSON after a tool loop ("All evidence collected. ..."): start at the first
+        // '{' from which valid JSON follows, so braces inside the narration ("{see below}") are skipped.
+        for (int start = t.indexOf('{'); start >= 0; start = t.indexOf('{', start + 1)) {
+            String candidate = t.substring(start);
+            try {
+                JSON.readTree(candidate);
+                return candidate;
+            } catch (Exception ignored) {
+                // not the start of the JSON answer, try the next '{'
+            }
+        }
+        return t;
     }
 
     private static List<String> errors(JsonSchema schema, JsonNode node) {
