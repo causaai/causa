@@ -6,7 +6,7 @@
       "outcome": "executed",
       "tool": "listAllExperiments",
       "args": {},
-      "result": "[{\"experiment_id\":\"b6f1c0aa\",\"experiment_name\":\"quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container\",\"status\":\"IN_PROGRESS\",\"target_cluster\":\"remote\",\"mode\":\"monitor\",\"experiment_type\":\"container\"}]"
+      "result": "[{\"experiment_id\":\"b6f1c0aa\",\"experiment_name\":\"quarkus-bench|Deployment|quarkus-perf-app|quarkus-perf-container\",\"status\":\"IN_PROGRESS\",\"target_cluster\":\"chaos-lab\",\"mode\":\"monitor\",\"experiment_type\":\"container\"}]"
     },
     {
       "id": "call#2",

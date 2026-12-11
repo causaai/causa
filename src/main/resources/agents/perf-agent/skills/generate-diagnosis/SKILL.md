@@ -19,10 +19,10 @@ After the fetch-kruize-recommendations and collect-pod-logs skills have run.
 4. **Build `resource_analysis`**: `current_config` from `current`, `recommended_config` from `recommendation_engines.performance.config`, converted to `250m` / `256Mi` style strings. Compute `delta_summary` for each resource as a signed change, e.g. "+350m (+140%)".
 5. **Compose `root_cause`** from the evidence: which resources Kruize flags as under-provisioned, what the usage metrics show, and which symptoms the pod status and logs show.
 6. **Build `recommended_action`** with `action_type: UPDATE_K8S_RESOURCES` and `patch_values` from the recommended config.
-7. **Validate no over-provisioning**: every recommended value must be >= the corresponding current value. If any is lower, do not produce a diagnosis; state the contradiction. A negative `delta_summary` value is treated by validation as a violation.
+7. **Validate no over-provisioning**: compute each delta from Kruize's raw `current` and `recommended_config` values (not from the model's own text). Every recommended value must be >= the corresponding current value. If any is lower, do not produce a diagnosis; state the contradiction. Write the deltas into `delta_summary` as signed strings (e.g. `"+350m (+140%)"` or `"+0 (0%)"` when unchanged). A negative `delta_summary` value is treated by validation as a violation.
 8. **Assemble** the full Performance Diagnosis JSON per the output schema, with every finding citing tool call ids. `evidence.kruize_notifications` lists the Kruize notification codes and messages that flagged the resources.
 
 ## Notes
-- The `diagnosis_id` format is `perf-diag-YYYYMMDD-NNN` where NNN is a zero-padded sequence number.
+- The `diagnosis_id` format is `perf-diag-YYYYMMDD-NNN` where NNN is a 3-digit random number (e.g. `perf-diag-20261209-847`). Generate it from the current date and a random 3-digit suffix to avoid collisions across concurrent requests.
 - The `agent` field is always `"performance-agent"`.
 - `confidence` should reflect the completeness of evidence: 0.9+ if the metrics, pod status and logs corroborate the Kruize recommendation, 0.7-0.9 if metrics or logs are missing, below 0.7 if key data is missing.

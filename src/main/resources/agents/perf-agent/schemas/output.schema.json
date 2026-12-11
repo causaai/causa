@@ -194,6 +194,16 @@
       "type": "number",
       "minimum": 0,
       "maximum": 1
+    },
+    "validation": {
+      "type": "object",
+      "description": "Runtime-added validation report (attached by AgentInstance.withValidationReport). Not produced by the model.",
+      "properties": {
+        "verdict": { "type": "string" },
+        "score": { "type": "number" },
+        "action": { "type": "string" },
+        "evidences": { "type": "array" }
+      }
     }
   },
   "$defs": {

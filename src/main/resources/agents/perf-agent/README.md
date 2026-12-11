@@ -36,7 +36,7 @@ Server URLs are set in `src/main/resources/mcp.json` (`KRUIZE_MCP_URL`, `KUBERNE
 - The trigger is `manual`: the Orchestration Agent calls perf-agent periodically, so this agent has no scheduler of its own.
 - Validation thresholds are 0.5 / 0.3 and `require_citations` is false, because the runtime records the model's own tool-call ids rather than `call#N`.
 - Prompts and skills name tools as the model sees them (`kruize__getPerformanceOptimizedRecommendations`); `agent.yaml` uses `kruize.getPerformanceOptimizedRecommendations`.
-- The default `selector_label` is `ibm.runtimes.intelligence.monitoring=true`, the label Kruize Optimizer's bulk jobs select on.
+- The default `selector_label` is `ibm.runtimes.intelligence.monitoring=true`, the label used by Kruize Optimizer's bulk jobs and the `collect-pod-logs` skill's pod selector.
 
 ## Usage
 causa build-agent agents/perf-agent     # validate, build, dry-run
