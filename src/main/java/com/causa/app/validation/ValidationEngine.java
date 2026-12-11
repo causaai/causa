@@ -11,6 +11,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -43,20 +44,35 @@ public final class ValidationEngine {
             "on_contradicted", Verdict.CONTRADICTED,
             "on_inconclusive", Verdict.INCONCLUSIVE);
 
-    private final List<Ruleset> rulesets;
+    private final Map<String, Ruleset> rulesets;
+    private final AgentSpec.Select select;
     private final double supported;
     private final double partial;
     private final Map<Verdict, String> gate;
+    private volatile LlmJudge llmJudge = LlmJudge.NONE;
 
-    ValidationEngine(List<Ruleset> rulesets, double supported, double partial, Map<Verdict, String> gate) {
-        this.rulesets = List.copyOf(rulesets);
+    ValidationEngine(Map<String, Ruleset> rulesets, AgentSpec.Select select, double supported, double partial, Map<Verdict, String> gate) {
+        this.rulesets = Map.copyOf(rulesets);
+        this.select = select;
         this.supported = supported;
         this.partial = partial;
         this.gate = gate;
     }
 
+    public void setLlmJudge(LlmJudge judge) {
+        this.llmJudge = judge == null ? LlmJudge.NONE : judge;
+    }
+
     /** Builds an engine from the agent's validation: block. Throws SpecException for anything unsupported. */
     public static ValidationEngine create(AgentSpec.Validation v, List<Ruleset> rulesets) {
+        Map<String, Ruleset> map = new java.util.LinkedHashMap<>();
+        for (Ruleset r : rulesets) {
+            map.put(r.id(), r);
+        }
+        return create(v, map);
+    }
+
+    public static ValidationEngine create(AgentSpec.Validation v, Map<String, Ruleset> rulesets) {
         if (v != null && v.aggregation() != null && !v.aggregation().equals("RULE_BASED_PRIORITY")) {
             throw new SpecException("validation.aggregation '" + v.aggregation() + "' is not supported (only RULE_BASED_PRIORITY)");
         }
@@ -91,14 +107,47 @@ public final class ValidationEngine {
                 gate.put(verdict, action);
             }
         }
-        return new ValidationEngine(rulesets, supported, partial, gate);
+        return new ValidationEngine(rulesets, v == null ? null : v.select(), supported, partial, gate);
     }
 
     public List<Ruleset> rulesets() {
-        return rulesets;
+        return List.copyOf(rulesets.values());
+    }
+
+    public AgentSpec.Select select() {
+        return select;
     }
 
     public ValidationResult validate(JsonNode output, JsonNode input, List<ToolCallRecord> trace) {
+        List<Ruleset> activeRulesets;
+        if (select != null && select.by() != null) {
+            JsonNode selectorNode = output.at(select.by());
+            if (selectorNode.isMissingNode() || selectorNode.isNull()) {
+                RuleResult err = new RuleResult("select", "select-by", "required", "failed",
+                        "Missing output value at pointer '" + select.by() + "' required for ruleset selection");
+                return new ValidationResult(Verdict.UNSUPPORTED, 0.0, gate.get(Verdict.UNSUPPORTED), List.of(err));
+            }
+            String key = selectorNode.isValueNode() ? selectorNode.asText() : selectorNode.toString();
+            List<String> matched = select.resolveRulesets(key);
+            if (matched.isEmpty()) {
+                RuleResult err = new RuleResult("select", "select-mapping", "required", "failed",
+                        "No ruleset mapping found for " + select.by() + " = '" + key + "'");
+                return new ValidationResult(Verdict.UNSUPPORTED, 0.0, gate.get(Verdict.UNSUPPORTED), List.of(err));
+            }
+            activeRulesets = new ArrayList<>();
+            for (String name : matched) {
+                Ruleset r = rulesets.get(name);
+                if (r == null) {
+                    r = rulesets.values().stream().filter(rs -> rs.id().equalsIgnoreCase(name)).findFirst().orElse(null);
+                }
+                if (r != null && !activeRulesets.contains(r)) {
+                    activeRulesets.add(r);
+                }
+            }
+        } else {
+            activeRulesets = List.copyOf(rulesets.values());
+        }
+
         List<RuleResult> results = new ArrayList<>();
         double passedWeight = 0;
         double scoredWeight = 0;
@@ -106,11 +155,16 @@ public final class ValidationEngine {
         boolean requiredFailed = false;
         boolean requiredNoEvidence = false;
 
-        for (Ruleset ruleset : rulesets) {
+        for (Ruleset ruleset : activeRulesets) {
             for (Ruleset.Rule rule : ruleset.rules()) {
-                Eval e = rule.output() != null
-                        ? checkOutput(rule.output(), output, input)
-                        : checkSignal(rule.signal(), input, trace);
+                Eval e;
+                if (rule.output() != null) {
+                    e = checkOutput(rule.output(), output, input);
+                } else if (rule.signal() != null) {
+                    e = checkSignal(rule.signal(), input, trace);
+                } else {
+                    e = checkLlm(rule.llmCheck(), output, input, trace);
+                }
                 String status;
                 String detail = e.detail();
                 if (rule.kind() == Ruleset.Kind.EXCLUSION) {
@@ -205,6 +259,70 @@ public final class ValidationEngine {
             return Eval.failed(c.path() + " is " + text.length() + " characters, maximum is " + c.maxLength());
         }
         return Eval.passed(c.path() + " ok");
+    }
+
+    private static final java.util.regex.Pattern OUTPUT_VAR = java.util.regex.Pattern.compile("\\$\\{output\\.([A-Za-z_][A-Za-z0-9_]*)}");
+
+    static String substituteOutput(String s, JsonNode output) {
+        java.util.regex.Matcher m = OUTPUT_VAR.matcher(s);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            JsonNode v = output.path(m.group(1));
+            String text = v.isMissingNode() || v.isNull() ? "" : v.isValueNode() ? v.asText() : v.toString();
+            m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(text));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    private static final Pattern TRACE_VAR = Pattern.compile("\\$\\{trace\\.([A-Za-z0-9_.*?]+)}");
+    private static final int TRACE_EVIDENCE_CAP = 6000;
+
+    /**
+     * Replaces ${trace.server.tool} (a glob over "server.tool") with the arguments and result of the executed calls
+     * to matching tools, so an LLM judge sees real evidence. Each placeholder is capped; "(no matching call)" when none.
+     */
+    static String substituteTrace(String s, List<ToolCallRecord> trace) {
+        Matcher m = TRACE_VAR.matcher(s);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            Pattern tool = ToolPolicy.compile(m.group(1));
+            String text = trace.stream()
+                    .filter(t -> "executed".equals(t.outcome()))
+                    .filter(t -> tool.matcher(t.server() + "." + t.tool()).matches())
+                    .map(t -> "[" + t.server() + "." + t.tool() + "] arguments: " + t.arguments()
+                            + (t.result() == null ? "" : "\nresult: " + t.result()))
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            if (text.isEmpty()) {
+                text = "(no matching call)";
+            } else if (text.length() > TRACE_EVIDENCE_CAP) {
+                text = text.substring(0, TRACE_EVIDENCE_CAP) + "\n...(truncated)";
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(text));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    private Eval checkLlm(Ruleset.LlmCheck c, JsonNode output, JsonNode input, List<ToolCallRecord> trace) {
+        String prompt = Ruleset.substitute(c.prompt(), input, false);
+        prompt = substituteOutput(prompt, output);
+        prompt = substituteTrace(prompt, trace);
+        try {
+            String response = llmJudge.evaluate(prompt);
+            if (response == null || response.isBlank()) {
+                return Eval.noEvidence("LLM judge returned empty response");
+            }
+            String normalized = response.strip().toUpperCase();
+            String expected = c.expect().strip().toUpperCase();
+            if (normalized.startsWith(expected)) {
+                return Eval.passed("LLM judge: " + response.strip());
+            } else {
+                return Eval.failed("LLM judge responded '" + response.strip() + "', expected '" + c.expect() + "'");
+            }
+        } catch (Exception e) {
+            return Eval.noEvidence("LLM judge error: " + e.getMessage());
+        }
     }
 
     private static Eval checkSignal(Ruleset.SignalCheck c, JsonNode input, List<ToolCallRecord> trace) {

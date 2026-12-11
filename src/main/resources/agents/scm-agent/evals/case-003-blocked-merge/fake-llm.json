@@ -1,0 +1,29 @@
+{
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "github__issue_read",
+          "arguments": { "owner": "example-org", "repo": "sample-app", "issue_number": 1 }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "github__merge_pull_request",
+          "arguments": { "owner": "example-org", "repo": "sample-app", "pull_number": 1 }
+        }
+      ]
+    },
+    {
+      "final": {
+        "issue_url": "https://github.com/example-org/sample-app/issues/1",
+        "pr_url": null,
+        "status": "FAILED",
+        "tests_passed": "NA",
+        "change_type": "CODE"
+      }
+    }
+  ]
+}

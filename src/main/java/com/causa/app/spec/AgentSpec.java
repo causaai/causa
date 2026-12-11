@@ -27,10 +27,55 @@ public record AgentSpec(
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Validation(
-            Map<String, String> rulesets,
-            String aggregation,
-            Thresholds thresholds,
-            Map<String, String> gate) {}
+            @JsonProperty("rulesets") Map<String, String> rulesets,
+            @JsonProperty("select") Select select,
+            @JsonProperty("aggregation") String aggregation,
+            @JsonProperty("thresholds") Thresholds thresholds,
+            @JsonProperty("gate") Map<String, String> gate) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Select(
+            String by,
+            Map<String, List<String>> mappings) {
+
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static Select fromJson(
+                @JsonProperty("by") String by,
+                @JsonProperty("mappings") Map<String, List<String>> mappings,
+                @com.fasterxml.jackson.annotation.JsonAnySetter Map<String, Object> additional) {
+            Map<String, List<String>> map = new java.util.LinkedHashMap<>();
+            if (mappings != null) {
+                map.putAll(mappings);
+            }
+            if (additional != null) {
+                for (Map.Entry<String, Object> entry : additional.entrySet()) {
+                    if ("by".equalsIgnoreCase(entry.getKey()) || "mappings".equalsIgnoreCase(entry.getKey())) {
+                        continue;
+                    }
+                    Object val = entry.getValue();
+                    if (val instanceof List<?> list) {
+                        List<String> strList = list.stream().map(Object::toString).toList();
+                        map.put(entry.getKey(), strList);
+                    } else if (val instanceof String s) {
+                        map.put(entry.getKey(), List.of(s));
+                    }
+                }
+            }
+            return new Select(by, Map.copyOf(map));
+        }
+
+        public List<String> resolveRulesets(String key) {
+            if (key == null || mappings == null) {
+                return List.of();
+            }
+            for (Map.Entry<String, List<String>> entry : mappings.entrySet()) {
+                if (entry.getKey().equalsIgnoreCase(key.trim())) {
+                    return entry.getValue();
+                }
+            }
+            return List.of();
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Thresholds(Double supported, Double partial) {}

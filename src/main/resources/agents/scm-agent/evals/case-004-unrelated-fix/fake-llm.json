@@ -1,0 +1,53 @@
+{
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "github__issue_read",
+          "arguments": { "owner": "example-org", "repo": "sample-app", "issue_number": 1 }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "github__get_file_contents",
+          "arguments": { "owner": "example-org", "repo": "sample-app", "path": "README.md" }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "github__create_branch",
+          "arguments": { "owner": "example-org", "repo": "sample-app", "branch": "causa/fix-bad" }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "github__push_files",
+          "arguments": { "owner": "example-org", "repo": "sample-app", "branch": "causa/fix-bad", "files": [] }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "github__create_pull_request",
+          "arguments": { "owner": "example-org", "repo": "sample-app", "title": "fix: update readme" }
+        }
+      ]
+    },
+    {
+      "final": {
+        "issue_url": "https://github.com/example-org/sample-app/issues/1",
+        "pr_url": "https://github.com/example-org/sample-app/pull/99",
+        "status": "FAILED",
+        "tests_passed": "NO",
+        "change_type": "CODE"
+      }
+    }
+  ]
+}

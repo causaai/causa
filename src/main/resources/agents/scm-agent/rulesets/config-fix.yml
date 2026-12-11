@@ -1,0 +1,64 @@
+# Config fix validation ruleset for scm-agent.
+# Evaluates config fix consistency, test status, configuration exploration, and semantic relevance against the diagnosed issue.
+id: config-fix
+description: Deterministic and semantic checks verifying that the configuration change addresses the issue.
+rules:
+  # 1. Output change_type must be CONFIG
+  - id: change-type-is-config
+    kind: required
+    weight: 2
+    description: output change_type must be CONFIG
+    output: { path: /change_type, equals: "CONFIG" }
+
+  # 2. Test status guardrail: tests must pass or be NA (no workflows configured), never NO (broken tests)
+  - id: tests-not-failed
+    kind: required
+    weight: 2
+    description: tests must pass or be NA
+    output: { path: /tests_passed, one_of: ["YES", "NA"] }
+
+  # 3. Signal check: inspected configuration or manifest files
+  - id: touches-config-files
+    kind: supporting
+    weight: 2
+    description: repository exploration inspected configuration or deployment manifests
+    signal: { from: trace, tool: "github.get_file_contents", outcome: executed, regex: "(?i)(apiVersion|kind:|metadata:|spec:|resources:|limits:|requests:|env:|envFrom:|data:|quarkus\\.|chaos\\.|server\\.|spring\\.|manifests/|application\\.properties|Dockerfile|\\.ya?ml|\\.json|\\.conf|\\.properties)" }
+
+  # 4. LLM semantic check: does the committed configuration fix address the issue?
+  - id: fix-addresses-issue
+    kind: supporting
+    weight: 3
+    description: LLM confirms the pushed configuration fix addresses the diagnosed issue
+    llm_check:
+      prompt: |
+        An SCM agent processed a production issue at ${input.issue_url} and reported a configuration fix.
+
+        The agent reported:
+        - status: "${output.status}"
+        - pr_url: "${output.pr_url}"
+        - tests_passed: "${output.tests_passed}" (YES = CI succeeded, NA = no CI workflows in repository)
+        - change_type: "${output.change_type}"
+
+        Evidence from the agent's tool calls.
+
+        The issue as read:
+        ${trace.github.issue_read}
+
+        Files the agent committed:
+        ${trace.github.push_files}
+
+        The pull request the agent created:
+        ${trace.github.create_pull_request}
+
+        Open pull requests the agent listed (when it checked for existing work):
+        ${trace.github.list_pull_requests}
+
+        Judge only from this evidence. There are two valid paths:
+        1. The agent committed files. Answer YES only if they are configuration or deployment manifests and plausibly fix
+           the problem the issue describes. Answer NO otherwise.
+        2. The agent made no commits because it found an existing pull request for this issue and returned it. Answer YES
+           only if the reported pr_url appears in the listed pull requests and that pull request's title or branch refers
+           to this issue or its diagnosis id, and its title describes a configuration fix. Answer NO otherwise.
+        If the agent committed nothing and returned no matching existing pull request, answer NO.
+        Answer YES or NO, followed by a one-line explanation that names the changed file or the matched pull request.
+      expect: "YES"
