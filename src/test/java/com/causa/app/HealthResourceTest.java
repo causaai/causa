@@ -42,13 +42,12 @@ class HealthResourceTest {
                 .body("components.mcp.servers[0].tools", hasItem("say_hello"))
                 .body("components.mcp.servers[0].error", nullValue())
                 .body("components.agents.status", equalTo("UP"))
-                .body("components.agents.catalog[0].name", equalTo("hello-world"))
-                .body("components.agents.catalog[0].status", equalTo("UP"))
-                .body("components.agents.catalog[0].version", equalTo("1.0.0"))
-                .body("components.agents.catalog[0].id", nullValue())
-                .body("components.agents.catalog[0].folder", nullValue())
-                .body("components.agents.catalog[0].ready", nullValue())
-                .body("components.agents.catalog[0].error", nullValue());
+                .body("components.agents.catalog.find { it.name == 'hello-world' }.status", equalTo("UP"))
+                .body("components.agents.catalog.find { it.name == 'hello-world' }.version", equalTo("1.0.0"))
+                .body("components.agents.catalog.find { it.name == 'hello-world' }.id", nullValue())
+                .body("components.agents.catalog.find { it.name == 'hello-world' }.folder", nullValue())
+                .body("components.agents.catalog.find { it.name == 'hello-world' }.ready", nullValue())
+                .body("components.agents.catalog.find { it.name == 'hello-world' }.error", nullValue());
     }
 
     @Test
