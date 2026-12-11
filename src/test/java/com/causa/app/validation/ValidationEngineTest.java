@@ -266,6 +266,35 @@ class ValidationEngineTest {
     }
 
     @Test
+    void judgePromptReceivesTraceEvidence() {
+        String rules = """
+                id: judged
+                rules:
+                  - id: fix-ok
+                    kind: required
+                    llm_check:
+                      prompt: |
+                        Pushed: ${trace.github.push_files}
+                        Absent: ${trace.github.create_pull_request}
+                        Blocked: ${trace.github.merge_pull_request}
+                      expect: "YES"
+                """;
+        ValidationEngine e = engine(rules, null);
+        String[] seen = new String[1];
+        e.setLlmJudge(prompt -> {
+            seen[0] = prompt;
+            return "YES";
+        });
+        e.validate(json("{}"), json("{}"), List.of(
+                new ToolCallRecord("1", "github", "push_files", "{\"path\":\"src/Repo.java\"}", "executed", null, "pushed", false),
+                new ToolCallRecord("2", "github", "merge_pull_request", "{}", "blocked", "denied", null, false)));
+        assertTrue(seen[0].contains("[github.push_files] arguments: {\"path\":\"src/Repo.java\"}"), seen[0]);
+        assertTrue(seen[0].contains("result: pushed"), seen[0]);
+        assertTrue(seen[0].contains("Absent: (no matching call)"), seen[0]);
+        assertTrue(seen[0].contains("Blocked: (no matching call)"), "blocked calls are not evidence of a change");
+    }
+
+    @Test
     void scmAgentEvalsForCodeFixAndConfigFix() throws Exception {
         String commonYaml = new String(Thread.currentThread().getContextClassLoader()
                 .getResourceAsStream("agents/scm-agent/rulesets/common.yml").readAllBytes());
