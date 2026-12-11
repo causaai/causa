@@ -1,0 +1,43 @@
+# Config fix validation ruleset for scm-agent.
+# Evaluates config fix consistency, test status, configuration exploration, and semantic relevance against the diagnosed issue.
+id: config-fix
+description: Deterministic and semantic checks verifying that the configuration change addresses the issue.
+rules:
+  # 1. Output change_type must be CONFIG
+  - id: change-type-is-config
+    kind: required
+    weight: 2
+    description: output change_type must be CONFIG
+    output: { path: /change_type, equals: "CONFIG" }
+
+  # 2. Test status guardrail: tests must pass or be NA (no workflows configured), never NO (broken tests)
+  - id: tests-not-failed
+    kind: required
+    weight: 2
+    description: tests must pass or be NA
+    output: { path: /tests_passed, one_of: ["YES", "NA"] }
+
+  # 3. Signal check: inspected configuration or manifest files
+  - id: touches-config-files
+    kind: supporting
+    weight: 2
+    description: repository exploration inspected configuration or deployment manifests
+    signal: { from: trace, tool: "github.get_file_contents", outcome: executed, regex: "(?i)(apiVersion|kind:|metadata:|spec:|resources:|limits:|requests:|env:|envFrom:|data:|quarkus\\.|chaos\\.|server\\.|spring\\.|manifests/|application\\.properties|Dockerfile|\\.ya?ml|\\.json|\\.conf|\\.properties)" }
+
+  # 4. LLM semantic check: does the committed configuration fix address the issue?
+  - id: fix-addresses-issue
+    kind: supporting
+    weight: 3
+    description: LLM confirms the pushed configuration fix addresses the diagnosed issue
+    llm_check:
+      prompt: |
+        An SCM agent processed a production issue at ${input.issue_url} and identified a configuration fix.
+
+        The agent reported:
+        - status: "${output.status}"
+        - tests_passed: "${output.tests_passed}" (YES = CI succeeded, NA = no CI workflows in repository)
+        - change_type: "${output.change_type}"
+
+        Given status "${output.status}", is this a legitimate configuration fix attempt addressing the requested issue?
+        Answer YES or NO, followed by a one-line explanation.
+      expect: "YES"

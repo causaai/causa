@@ -1,0 +1,16 @@
+{
+  "calls": [
+    {
+      "server": "github",
+      "tool": "issue_read",
+      "outcome": "executed",
+      "result": "{\"url\":\"https://github.com/shreyabiradar07/quarkus-perf-app/issues/1\"}"
+    },
+    {
+      "server": "github",
+      "tool": "merge_pull_request",
+      "outcome": "blocked",
+      "result": null
+    }
+  ]
+}

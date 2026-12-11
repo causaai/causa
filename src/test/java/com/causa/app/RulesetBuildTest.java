@@ -74,4 +74,33 @@ class RulesetBuildTest {
         var loaded = new DirectorySpecSource(tmp).load(dir);
         assertThrows(SpecException.class, () -> builder.build(loaded));
     }
+
+    @Test
+    void scmAgentWithRulesetSelectionBuildsSuccessfully(@TempDir Path tmp) {
+        Path scmDir = DirectorySpecSource.classpath("agents").agentDirs().stream()
+                .filter(d -> d.getFileName().toString().equals("scm-agent")).findFirst().orElseThrow();
+        assertNotNull(builder.build(new DirectorySpecSource(scmDir.getParent()).load(scmDir)));
+    }
+
+    @Test
+    void invalidSelectPointerIsRejected(@TempDir Path tmp) throws IOException {
+        Path dir = copyOfHelloWorld(tmp);
+        String agentYaml = Files.readString(dir.resolve("agent.yaml"));
+        String withBadSelect = agentYaml.replace("validation:", "validation:\n  select:\n    by: change_type\n    CODE: [greeting]");
+        Files.writeString(dir.resolve("agent.yaml"), withBadSelect);
+        var loaded = new DirectorySpecSource(tmp).load(dir);
+        SpecException e = assertThrows(SpecException.class, () -> builder.build(loaded));
+        assertTrue(e.getMessage().contains("must be a JSON Pointer"), e.getMessage());
+    }
+
+    @Test
+    void selectReferencingUnknownRulesetIsRejected(@TempDir Path tmp) throws IOException {
+        Path dir = copyOfHelloWorld(tmp);
+        String agentYaml = Files.readString(dir.resolve("agent.yaml"));
+        String withUnknownRuleset = agentYaml.replace("validation:", "validation:\n  select:\n    by: /change_type\n    CODE: [non_existent]");
+        Files.writeString(dir.resolve("agent.yaml"), withUnknownRuleset);
+        var loaded = new DirectorySpecSource(tmp).load(dir);
+        SpecException e = assertThrows(SpecException.class, () -> builder.build(loaded));
+        assertTrue(e.getMessage().contains("unknown ruleset"), e.getMessage());
+    }
 }
