@@ -12,6 +12,7 @@ import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Optional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 /** Runs a worker through the existing {@link AgentRegistry}: {@code find(name).run(input)}. */
@@ -25,10 +26,18 @@ public class RegistryWorkerInvoker implements WorkerInvoker {
     @Inject
     AgentRegistry registry;
 
+    /** Dev only: answer with canned output when an agent is not registered, instead of failing the step. */
+    @ConfigProperty(name = "causa.orchestrator.stub-workers", defaultValue = "false")
+    boolean stubWorkers;
+
     @Override
     public JsonNode invoke(String agentName, ObjectNode input) {
         Optional<AgentInstance> agentOpt = registry.find(agentName);
         if (agentOpt.isEmpty()) {
+            if (!stubWorkers) {
+                throw OrchestratorException.fatal("agent '" + agentName + "' is not registered (available: "
+                        + registry.agents().keySet() + ")");
+            }
             LOG.warnf("STUB_WORKER agent='%s' is not registered; returning stub output for trial", agentName);
             return stubOutput(agentName);
         }
@@ -48,7 +57,7 @@ public class RegistryWorkerInvoker implements WorkerInvoker {
 
     private static JsonNode stubOutput(String agent) {
         return switch (agent) {
-            case "diagnosis" -> MAPPER.createObjectNode()
+            case "diagnosis-agent" -> MAPPER.createObjectNode()
                     .set("diagnosis_json", MAPPER.createObjectNode()
                             .put("root_cause", "heap exhaustion in payment service")
                             .put("confidence", 0.95));
@@ -56,7 +65,7 @@ public class RegistryWorkerInvoker implements WorkerInvoker {
                     .put("optimizations_found", true)
                     .set("performance_diagnosis_json", MAPPER.createObjectNode()
                             .put("recommendation", "raise memory limit to 2Gi"));
-            case "scm" -> MAPPER.createObjectNode()
+            case "scm-agent" -> MAPPER.createObjectNode()
                     .put("pr_url", "https://github.com/my-org/my-repo/pull/42");
             default -> throw OrchestratorException.fatal("agent '" + agent + "' is not available in the registry");
         };
