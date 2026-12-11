@@ -62,7 +62,7 @@ public class HealthResource {
         return Response.status(httpStatus).entity(payload).build();
     }
 
-    private LlmHealth checkLlmHealth() {
+    public LlmHealth checkLlmHealth() {
         Map<String, LlmConfig.Provider> configuredProviders = llmConfig.providers();
 
         if (configuredProviders == null || configuredProviders.isEmpty()) {
@@ -161,7 +161,7 @@ public class HealthResource {
         }
     }
 
-    private AgentsHealth checkAgentsHealth() {
+    public AgentsHealth checkAgentsHealth() {
         Map<String, AgentRegistry.Status> agentStatuses = agentRegistry.statuses();
         if (agentStatuses == null || agentStatuses.isEmpty()) {
             return new AgentsHealth("UP", List.of());
