@@ -22,7 +22,7 @@
       "server": "github",
       "tool": "create_pull_request",
       "outcome": "executed",
-      "result": "https://github.com/shreyabiradar07/quarkus-perf-app/pull/101"
+      "result": "https://github.com/example-org/sample-app/pull/101"
     }
   ]
 }

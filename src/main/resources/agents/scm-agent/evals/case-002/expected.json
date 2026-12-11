@@ -1,12 +1,12 @@
 {
   "verdict": "VERIFIED",
   "output": {
-    "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+    "issue_url": "https://github.com/shreyabiradar07/quarkus-perf-app/issues/2",
     "status": "SUCCESS",
     "tests_passed": "YES",
     "change_type": "CONFIG"
   },
-  "pr_url_pattern": "^https://github\\.com/shekhar316/quarkus-perf-sample-app/pull/[0-9]+$",
+  "pr_url_pattern": "^https://github\\.com/shreyabiradar07/quarkus-perf-app/pull/[0-9]+$",
   "branch": "causa/fix-diag_cfg98KKL21OP",
   "claims": [
     "Memory limits in deployment manifest are increased to prevent OOMKill.",

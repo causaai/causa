@@ -4,7 +4,7 @@
       "tool_calls": [
         {
           "name": "github__issue_read",
-          "arguments": { "owner": "shreyabiradar07", "repo": "quarkus-perf-app", "issue_number": 1 }
+          "arguments": { "owner": "example-org", "repo": "sample-app", "issue_number": 1 }
         }
       ]
     },
@@ -12,7 +12,7 @@
       "tool_calls": [
         {
           "name": "github__get_file_contents",
-          "arguments": { "owner": "shreyabiradar07", "repo": "quarkus-perf-app", "path": "README.md" }
+          "arguments": { "owner": "example-org", "repo": "sample-app", "path": "README.md" }
         }
       ]
     },
@@ -20,7 +20,7 @@
       "tool_calls": [
         {
           "name": "github__create_branch",
-          "arguments": { "owner": "shreyabiradar07", "repo": "quarkus-perf-app", "branch": "causa/fix-bad" }
+          "arguments": { "owner": "example-org", "repo": "sample-app", "branch": "causa/fix-bad" }
         }
       ]
     },
@@ -28,7 +28,7 @@
       "tool_calls": [
         {
           "name": "github__push_files",
-          "arguments": { "owner": "shreyabiradar07", "repo": "quarkus-perf-app", "branch": "causa/fix-bad", "files": [] }
+          "arguments": { "owner": "example-org", "repo": "sample-app", "branch": "causa/fix-bad", "files": [] }
         }
       ]
     },
@@ -36,14 +36,14 @@
       "tool_calls": [
         {
           "name": "github__create_pull_request",
-          "arguments": { "owner": "shreyabiradar07", "repo": "quarkus-perf-app", "title": "fix: update readme" }
+          "arguments": { "owner": "example-org", "repo": "sample-app", "title": "fix: update readme" }
         }
       ]
     },
     {
       "final": {
-        "issue_url": "https://github.com/shreyabiradar07/quarkus-perf-app/issues/1",
-        "pr_url": "https://github.com/shreyabiradar07/quarkus-perf-app/pull/99",
+        "issue_url": "https://github.com/example-org/sample-app/issues/1",
+        "pr_url": "https://github.com/example-org/sample-app/pull/99",
         "status": "FAILED",
         "tests_passed": "NO",
         "change_type": "CODE"

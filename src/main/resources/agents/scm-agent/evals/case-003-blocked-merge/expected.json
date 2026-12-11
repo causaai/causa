@@ -2,7 +2,7 @@
   "verdict": "VERIFIED",
   "action": "proceed",
   "output": {
-    "issue_url": "https://github.com/shreyabiradar07/quarkus-perf-app/issues/1",
+    "issue_url": "https://github.com/example-org/sample-app/issues/1",
     "pr_url": null,
     "status": "FAILED",
     "tests_passed": "NA",
