@@ -4,6 +4,14 @@
       "url": "${HELLO_MCP_URL:-http://localhost:8765/mcp}",
       "timeout": 10
     },
+    "github": {
+      "url": "${GITHUB_MCP_URL:-https://api.githubcopilot.com/mcp/}",
+      "timeout": 60,
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN:-}",
+        "X-MCP-Toolsets": "repos,issues,pull_requests,actions"
+      }
+    },
     "kruize": {
       "url": "${KRUIZE_MCP_URL:-http://localhost:8082/mcp}",
       "timeout": 30

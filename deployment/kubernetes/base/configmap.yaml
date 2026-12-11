@@ -13,3 +13,7 @@ data:
   # perf-agent MCP servers. TODO: update the URLs below after confirmation
   KRUIZE_MCP_URL: http://kruize-mcp-server-service.monitoring:8080/mcp
   KUBERNETES_MCP_URL: http://kubernetes-mcp-server:8080/mcp
+
+  # Database Configuration (set to "true" when PostgreSQL is deployed)
+  CAUSA_DB_ENABLED: "false"
+  CAUSA_DB_URL: "jdbc:postgresql://diagnostics-tool-db-rw:5432/diagnostics-tool-db"

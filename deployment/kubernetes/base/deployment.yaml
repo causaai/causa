@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: causa-app
-        image: quay.io/shbirada/causa-app:bobathon-multiagent-scaffolding
+        image: quay.io/causaaihub/causa:bobathon-multi-agent-orchestration
         imagePullPolicy: Always
         ports:
         - name: http
@@ -74,15 +74,17 @@ spec:
           capabilities:
             drop:
             - ALL
-        # Quarkus has no health extension; probe the TCP port.
+        # SmallRye Health probes. These are cheap; /api/health calls the LLM and MCP servers, so don't probe it.
         readinessProbe:
-          tcpSocket:
+          httpGet:
+            path: /q/health/ready
             port: http
           initialDelaySeconds: 10
           periodSeconds: 10
           timeoutSeconds: 3
         livenessProbe:
-          tcpSocket:
+          httpGet:
+            path: /q/health/live
             port: http
           initialDelaySeconds: 30
           periodSeconds: 20

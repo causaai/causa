@@ -2,6 +2,8 @@ package com.causa.app.mcp;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.exception.ToolArgumentsException;
+import dev.langchain4j.exception.ToolExecutionException;
 import dev.langchain4j.mcp.client.DefaultMcpClient;
 import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
@@ -42,11 +44,18 @@ public class LangChainMcpConnector implements McpConnector {
     @Override
     public ToolResult callTool(String server, String tool, String argumentsJson) {
         return withClient(server, client -> {
-            ToolExecutionResult r = client.executeTool(ToolExecutionRequest.builder()
-                    .name(tool)
-                    .arguments(argumentsJson == null || argumentsJson.isBlank() ? "{}" : argumentsJson)
-                    .build());
-            return new ToolResult(r.isError(), r.resultText());
+            try {
+                ToolExecutionResult r = client.executeTool(ToolExecutionRequest.builder()
+                        .name(tool)
+                        .arguments(argumentsJson == null || argumentsJson.isBlank() ? "{}" : argumentsJson)
+                        .build());
+                return new ToolResult(r.isError(), r.resultText());
+            } catch (ToolExecutionException | ToolArgumentsException e) {
+                // The server answered: the tool failed (e.g. GitHub 403, also McpApplicationErrorException, a subclass)
+                // or rejected the arguments.
+                // That is a result for the model, not a broken connection, so the client is kept.
+                return new ToolResult(true, rootMessage(e));
+            }
         });
     }
 
@@ -72,10 +81,13 @@ public class LangChainMcpConnector implements McpConnector {
     }
 
     private static McpClient connect(String server, McpConfig.Server cfg) {
-        StreamableHttpMcpTransport transport = StreamableHttpMcpTransport.builder()
+        StreamableHttpMcpTransport.Builder tb = StreamableHttpMcpTransport.builder()
                 .url(cfg.url())
-                .timeout(cfg.timeout())
-                .build();
+                .timeout(cfg.timeout());
+        if (!cfg.headers().isEmpty()) {
+            tb.customHeaders(cfg.headers());
+        }
+        StreamableHttpMcpTransport transport = tb.build();
         McpClient client = DefaultMcpClient.builder()
                 .key(server)
                 .clientName("causa-app")
@@ -84,6 +96,14 @@ public class LangChainMcpConnector implements McpConnector {
                 .toolExecutionTimeout(cfg.timeout())
                 .cacheToolList(false)
                 .build();
+        // Warm-up: some servers (e.g. the hosted GitHub MCP) answer 400 to tool calls from a LangChain4j client
+        // that has not listed tools yet, which would break every call after a reconnect.
+        try {
+            client.listTools();
+        } catch (RuntimeException e) {
+            close(client);
+            throw e;
+        }
         LOG.infof("Connected to MCP server '%s' at %s", server, cfg.url());
         return client;
     }
