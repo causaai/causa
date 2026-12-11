@@ -5,6 +5,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -87,6 +89,20 @@ class DiagnosisAgentTest {
                 .body("output.recommendations.size()", equalTo(3))
                 .body("output.validation.verdict", equalTo(load(dir, "expected.json").get("verdict").asText()))
                 .body("output.validation.action", equalTo("proceed"))
+                // the alert identity is echoed from the request by code, in Causa's field names
+                .body("status", equalTo("COMPLETED"))
+                .body("alert_id", equalTo("alrt_7f3a9c21b4d8e602"))
+                .body("alert_name", equalTo("ContainerHighMemory"))
+                .body("severity", equalTo("critical"))
+                .body("alert_received_at", equalTo("2026-12-09T09:58:41Z"))
+                .body("workload_info.pod_name", equalTo("quarkus-perf-app-6d9f7b8c5-x2k4q"))
+                .body("workload_info.workload_name", equalTo("quarkus-perf-app"))
+                .body("workload_info.namespace", equalTo("quarkus-bench"))
+                .body("workload_info.cluster_name", equalTo("chaos-lab"))
+                .body("workload_info.workload_type", equalTo("Deployment"))
+                // confidence is served as two fields, as in Causa's diagnostic response
+                .body("output.rca_confidence_score", equalTo(0.78f))
+                .body("output.confidence_summary", containsString("No OOMKilled event"))
                 .body("output.validation.evidences.find { it.rule == 'used-pod-status' }.status", equalTo("passed"))
                 .body("output.validation.evidences.find { it.rule == 'used-jafra' }.status", equalTo("passed"))
                 .body("attempts", equalTo(1));
@@ -129,6 +145,27 @@ class DiagnosisAgentTest {
                 .then().statusCode(200)
                 .body("output.validation.verdict", equalTo("INCONCLUSIVE"))
                 .body("output.validation.evidences.find { it.rule == 'used-pod-status' }.status", equalTo("no_evidence"));
+    }
+
+    @Test
+    void alertFieldsTheRequestLeftUnsetAreOmittedNotDefaulted() throws IOException {
+        String dir = "case-002-oom-killed";
+        TestChatModelFactory.model = script(dir);
+        // only the required fields: alert_id, severity, alert_timestamp, cluster, workload_* fall back to "(none)" / "(unknown)"
+        String minimal = "{\"alert_name\":\"ContainerOOMKilled\",\"namespace\":\"payments\",\"pod_name\":\"payments-api-7d9f\","
+                + "\"container_name\":\"payments-api\"}";
+
+        given().contentType(ContentType.JSON).body(minimal)
+                .when().post("/api/agents/diagnosis-agent/run")
+                .then().statusCode(200)
+                .body("status", equalTo("COMPLETED"))
+                .body("alert_name", equalTo("ContainerOOMKilled"))
+                .body("workload_info.pod_name", equalTo("payments-api-7d9f"))
+                .body("workload_info.namespace", equalTo("payments"))
+                .body("$", not(hasKey("alert_id")))
+                .body("$", not(hasKey("alert_received_at")))
+                .body("workload_info", not(hasKey("cluster_name")))
+                .body("workload_info", not(hasKey("workload_type")));
     }
 
     @Test

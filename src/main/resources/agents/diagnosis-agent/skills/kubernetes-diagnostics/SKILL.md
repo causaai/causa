@@ -22,7 +22,7 @@ Use the namespace, pod name and container name from the alert. Make these calls 
 | POD LOGS (current) | `kubernetes__pods_log` | `name` = pod name, `namespace` = namespace, `container` = container name, `previous` = `false`, `tail` = `25` |
 | POD LOGS (previous) | `kubernetes__pods_log` | same as above with `previous` = `true`. Call it when POD STATUS shows `Restart Count > 0` or a terminated state. |
 
-Each tool result is the only evidence you have: nothing was collected for you. Keep every tool call id: each entry in `evidences` should say which call it came from.
+Each tool result is the only evidence you have: nothing was collected for you.
 
 
 ## What the tool results contain

@@ -150,8 +150,8 @@ public final class AgentInstance {
             lastErrors = errors(outputSchema, parsed);
             if (lastErrors.isEmpty()) {
                 ValidationResult verdict = validation == null ? null : validation.validate(parsed, input, tools.trace());
-                JsonNode outputWithReport = withValidationReport(parsed, verdict);
-                AgentResult result = new AgentResult(spec.id(), spec.version(), outputWithReport, attempt, tools.trace(), verdict);
+                JsonNode outputWithReport = splitConfidence(withValidationReport(parsed, verdict));
+                AgentResult result = AgentResult.of(spec.id(), spec.version(), input, outputWithReport, attempt, tools.trace(), verdict);
                 if (verdict == null || verdict.verdict() == Verdict.VERIFIED) {
                     return result;
                 }
@@ -203,6 +203,30 @@ public final class AgentInstance {
             return copy;
         }
         return parsed;
+    }
+
+    /**
+     * Serves the confidence the way Causa's diagnostic response does: {@code rca_confidence_score} (number) and
+     * {@code confidence_summary} (the summary text) as two fields in place of the model's combined
+     * {@code confidence_summary} object. The model, the output schema and the rulesets keep the combined object.
+     * Output without that object is returned unchanged.
+     */
+    private static JsonNode splitConfidence(JsonNode output) {
+        JsonNode summary = output.get("confidence_summary");
+        if (!(output instanceof ObjectNode obj) || summary == null || !summary.isObject()
+                || !summary.has("rca_confidence_score") || !summary.has("summary_text")) {
+            return output;
+        }
+        ObjectNode result = JSON.createObjectNode();
+        obj.fields().forEachRemaining(e -> {
+            if (e.getKey().equals("confidence_summary")) {
+                result.set("rca_confidence_score", summary.get("rca_confidence_score"));
+                result.set("confidence_summary", summary.get("summary_text"));
+            } else {
+                result.set(e.getKey(), e.getValue());
+            }
+        });
+        return result;
     }
 
     /** Fills top-level properties that the input schema declares with a default. */

@@ -66,7 +66,7 @@ Every field name below is mandatory and exact. `issue_title` is a HARD LIMIT of 
   "anomaly_type": "<OOM_KILLED | POSSIBLE_OOM_KILLED | POSSIBLE_GC_PAUSE | HEALTHY>",
   "root_cause": "<4-6 sentences. Causal chain: trigger -> escalation -> critical. Connect logs, metrics, events, profiler data.>",
   "supporting_logs": ["<verbatim log line from the tool results, or 'No direct supporting logs present'>"],
-  "evidences": ["<specific and quantifiable string: exact metric value, event timestamp, profiler finding, and the tool it came from>"],
+  "evidences": ["<Each must be specific and quantifiable: exact metric values, event timestamps, profiler rule id, topic and score>"],
   "recommendations": [
     {
       "solution_type": "Immediate Mitigation",
