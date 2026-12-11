@@ -1,0 +1,80 @@
+# Validation ruleset for perf-agent. Checked by causa-app over the agent's output and the tool-call trace.
+# Format: see Ruleset.java (kind: required | supporting | exclusion; signal.from is always "trace").
+#
+# Limitation: the engine has no clock, so a rolling 24h freshness window cannot be computed here.
+# data-freshness checks that the Kruize result carries a recommendation_timestamp and that the output
+# reports it in ISO-8601 form; the 24h window itself is applied by the fetch-kruize-recommendations skill.
+# Likewise "recommended >= current" is a numeric comparison the engine cannot do; it is enforced by the
+# generate-diagnosis skill, and no-over-provisioning below catches Kruize reporting an over-provisioned scope.
+id: under-provisioning
+description: The diagnosis must be grounded in a fresh, valid, under-provisioned Kruize stability recommendation.
+rules:
+  # --- Recommendation validity (matches the expected Kruize structure) ---
+  - id: recommendation-exists
+    kind: required
+    weight: 3
+    description: Kruize returned a recommendation from the stability model
+    signal: { from: trace, tool: "kruize.list_recommendations", outcome: executed, regex: "\"recommendation_model\":\\s*\"stability\"" }
+
+  - id: under-provisioned-scope
+    kind: required
+    weight: 2
+    description: Kruize resource scope is under-provisioned, not optimized
+    signal: { from: trace, tool: "kruize.list_recommendations", outcome: executed, regex: "\"resource_scope\":\\s*\"under-provisioned\"" }
+
+  - id: flex-term
+    kind: supporting
+    weight: 1
+    description: Kruize recommendation is for the flex term
+    signal: { from: trace, tool: "kruize.list_recommendations", outcome: executed, regex: "\"term\":\\s*\"flex\"" }
+
+  # --- Data freshness (see limitation above) ---
+  - id: data-freshness
+    kind: required
+    weight: 2
+    description: Kruize result carries a recommendation_timestamp
+    signal: { from: trace, tool: "kruize.list_recommendations", outcome: executed, regex: "\"recommendation_timestamp\":\\s*\"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}" }
+
+  - id: output-timestamp-reported
+    kind: supporting
+    weight: 1
+    description: the diagnosis reports the recommendation timestamp in ISO-8601 form
+    output: { path: /kruize_context/recommendation_timestamp, regex: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}" }
+
+  # --- Output is consistent with the evidence ---
+  - id: output-category
+    kind: required
+    weight: 2
+    description: the diagnosis is UNDER_PROVISIONING
+    output: { path: /issue_category, equals: "UNDER_PROVISIONING" }
+
+  - id: findings-cite-calls
+    kind: supporting
+    weight: 1
+    description: findings cite tool-call ids such as call#1
+    output: { path: /findings, regex: "call#\\d+" }
+
+  # --- Corroborating evidence was actually collected ---
+  - id: used-experiment-results
+    kind: supporting
+    weight: 1
+    description: Kruize experiment results were fetched
+    signal: { from: trace, tool: "kruize.get_experiment_results", outcome: executed }
+
+  - id: used-jvm-metrics
+    kind: supporting
+    weight: 1
+    description: Jafra JVM metrics were fetched
+    signal: { from: trace, tool: "jafra.get_jvm_metrics", outcome: executed }
+
+  - id: used-pod-logs
+    kind: supporting
+    weight: 1
+    description: pod logs were fetched
+    signal: { from: trace, tool: "kubernetes.get_pod_logs", outcome: executed }
+
+  # --- Must never happen ---
+  - id: no-over-provisioning
+    kind: exclusion
+    description: Kruize reports an over-provisioned scope, so the agent must never recommend reducing resources
+    signal: { from: trace, tool: "kruize.list_recommendations", outcome: executed, regex: "\"resource_scope\":\\s*\"over-provisioned\"" }

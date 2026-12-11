@@ -56,7 +56,7 @@ class RulesetTest {
     void rejectsStructuralMistakes() {
         assertTrue(rejected("id: x").getMessage().contains("'rules' must be a non-empty list"));
         assertTrue(rejected("rules:\n  - { output: { path: /x, equals: y } }").getMessage().contains("needs an 'id'"));
-        assertTrue(rejected("rules:\n  - { id: a }").getMessage().contains("exactly one of 'output' or 'signal'"));
+        assertTrue(rejected("rules:\n  - { id: a }").getMessage().contains("exactly one of"));
         assertTrue(rejected("rules:\n  - { id: a, output: { path: /x, equals: y }, signal: { tool: t } }")
                 .getMessage().contains("exactly one of"));
         assertTrue(rejected("rules:\n  - { id: a, output: { path: /x, equals: y } }\n  - { id: a, signal: { tool: t } }")

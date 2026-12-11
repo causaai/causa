@@ -4,14 +4,6 @@
       "url": "${HELLO_MCP_URL:-http://localhost:8765/mcp}",
       "timeout": 10
     },
-    "github": {
-      "url": "${GITHUB_MCP_URL:-https://api.githubcopilot.com/mcp/}",
-      "timeout": 60,
-      "headers": {
-        "Authorization": "Bearer ${GITHUB_TOKEN:-}",
-        "X-MCP-Toolsets": "repos,issues,pull_requests,actions"
-      }
-    },
     "kubernetes": {
       "url": "${KUBERNETES_MCP_URL:-http://kubernetes-mcp-server:8080/mcp}",
       "timeout": 5
@@ -22,6 +14,22 @@
     },
     "async-profiler": {
       "url": "${ASYNC_PROFILER_MCP_URL:-http://jafra-mcp:8083/mcp}",
+      "timeout": 15
+    },
+    "github": {
+      "url": "${GITHUB_MCP_URL:-https://api.githubcopilot.com/mcp/}",
+      "timeout": 60,
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN:-}",
+        "X-MCP-Toolsets": "repos,issues,pull_requests,actions"
+      }
+    },
+    "kruize": {
+      "url": "${KRUIZE_MCP_URL:-http://localhost:8770/mcp}",
+      "timeout": 15
+    },
+    "jafra": {
+      "url": "${JAFRA_MCP_URL:-http://localhost:8771/mcp}",
       "timeout": 15
     }
   }
