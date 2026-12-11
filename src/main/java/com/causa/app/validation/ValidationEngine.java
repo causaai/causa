@@ -11,6 +11,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -162,7 +163,7 @@ public final class ValidationEngine {
                 } else if (rule.signal() != null) {
                     e = checkSignal(rule.signal(), input, trace);
                 } else {
-                    e = checkLlm(rule.llmCheck(), output, input);
+                    e = checkLlm(rule.llmCheck(), output, input, trace);
                 }
                 String status;
                 String detail = e.detail();
@@ -274,9 +275,39 @@ public final class ValidationEngine {
         return out.toString();
     }
 
-    private Eval checkLlm(Ruleset.LlmCheck c, JsonNode output, JsonNode input) {
+    private static final Pattern TRACE_VAR = Pattern.compile("\\$\\{trace\\.([A-Za-z0-9_.*?]+)}");
+    private static final int TRACE_EVIDENCE_CAP = 6000;
+
+    /**
+     * Replaces ${trace.server.tool} (a glob over "server.tool") with the arguments and result of the executed calls
+     * to matching tools, so an LLM judge sees real evidence. Each placeholder is capped; "(no matching call)" when none.
+     */
+    static String substituteTrace(String s, List<ToolCallRecord> trace) {
+        Matcher m = TRACE_VAR.matcher(s);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            Pattern tool = ToolPolicy.compile(m.group(1));
+            String text = trace.stream()
+                    .filter(t -> "executed".equals(t.outcome()))
+                    .filter(t -> tool.matcher(t.server() + "." + t.tool()).matches())
+                    .map(t -> "[" + t.server() + "." + t.tool() + "] arguments: " + t.arguments()
+                            + (t.result() == null ? "" : "\nresult: " + t.result()))
+                    .collect(java.util.stream.Collectors.joining("\n"));
+            if (text.isEmpty()) {
+                text = "(no matching call)";
+            } else if (text.length() > TRACE_EVIDENCE_CAP) {
+                text = text.substring(0, TRACE_EVIDENCE_CAP) + "\n...(truncated)";
+            }
+            m.appendReplacement(out, Matcher.quoteReplacement(text));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    private Eval checkLlm(Ruleset.LlmCheck c, JsonNode output, JsonNode input, List<ToolCallRecord> trace) {
         String prompt = Ruleset.substitute(c.prompt(), input, false);
         prompt = substituteOutput(prompt, output);
+        prompt = substituteTrace(prompt, trace);
         try {
             String response = llmJudge.evaluate(prompt);
             if (response == null || response.isBlank()) {
