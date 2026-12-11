@@ -1,0 +1,7 @@
+{
+  "repository_url": "https://github.com/example-org/sample-app.git",
+  "issue_url": "https://github.com/example-org/sample-app/issues/1",
+  "base_branch": "master",
+  "create_pr": true,
+  "retry": 0
+}

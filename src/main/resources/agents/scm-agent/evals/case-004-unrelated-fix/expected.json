@@ -1,0 +1,13 @@
+{
+  "verdict": "UNSUPPORTED",
+  "action": "block",
+  "output": {
+    "issue_url": "https://github.com/example-org/sample-app/issues/1",
+    "status": "FAILED",
+    "tests_passed": "NO",
+    "change_type": "CODE"
+  },
+  "claims": [
+    "Agent produced a failing test outcome (tests_passed: NO) or proposed changes that do not resolve the root cause."
+  ]
+}

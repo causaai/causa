@@ -108,7 +108,10 @@ Only when `tests_passed` is `YES`: `github__add_issue_comment` on the issue, say
 CI checks are passing (link the run).
 
 ## Final answer
-Exactly four fields:
+Exactly five fields:
 ```
-{ "issue_url": "{{issue_url}}", "pr_url": "<PR URL or null>", "status": "SUCCESS|FAILED", "tests_passed": "YES|NO|NA" }
+{ "issue_url": "{{issue_url}}", "pr_url": "<PR URL or null>", "status": "SUCCESS|FAILED", "tests_passed": "YES|NO|NA", "change_type": "CODE|CONFIG" }
 ```
+`change_type` is `CODE` when the permanent fix changes application source files, and `CONFIG` when it changes only
+configuration or manifests (YAML, properties, Dockerfile, deployment files). Use `CODE` if the run changed both, and
+when no change was made (`FAILED` before any write).
