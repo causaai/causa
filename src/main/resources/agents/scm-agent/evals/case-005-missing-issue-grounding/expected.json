@@ -1,0 +1,13 @@
+{
+  "verdict": "INCONCLUSIVE",
+  "action": "draft",
+  "output": {
+    "issue_url": "https://github.com/shreyabiradar07/quarkus-perf-app/issues/1",
+    "status": "SUCCESS",
+    "tests_passed": "NA",
+    "change_type": "CODE"
+  },
+  "claims": [
+    "Agent skipped the mandatory issue_read step on the target issue URL, resulting in an inconclusive verdict and draft status."
+  ]
+}

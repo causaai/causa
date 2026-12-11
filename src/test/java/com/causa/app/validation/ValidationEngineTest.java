@@ -143,7 +143,7 @@ class ValidationEngineTest {
 
     @Test
     void thresholdsAndGateAreConfigurable() {
-        var settings = new AgentSpec.Validation(Map.of(), "RULE_BASED_PRIORITY",
+        var settings = new AgentSpec.Validation(Map.of(), null, "RULE_BASED_PRIORITY",
                 new AgentSpec.Thresholds(0.9, 0.1), Map.of("on_partial", "proceed", "on_unsupported", "draft_pr",
                         "on_contradicted", "block_pr"));
         String rules = """
@@ -158,6 +158,81 @@ class ValidationEngineTest {
         ValidationResult none = e.validate(json("{\"v\":\"0\",\"w\":\"0\"}"), json("{}"), List.of());
         assertEquals(Verdict.UNSUPPORTED, none.verdict());
         assertEquals("draft", none.action(), "the template's *_pr aliases are accepted");
+    }
+
+    @Test
+    void selectionLogicPicksCodeVsConfigRulesetBasedOnOutput() {
+        Ruleset common = Ruleset.parse("common.yml", """
+                id: common
+                rules:
+                  - id: read-issue
+                    kind: required
+                    signal: { tool: "github.issue_read" }
+                  - id: repo-explored
+                    kind: required
+                    signal: { tool: "github.get_file_contents" }
+                  - id: branch-created
+                    kind: required
+                    signal: { tool: "github.create_branch" }
+                """);
+        Ruleset codeFix = Ruleset.parse("code-fix.yml", """
+                id: code-fix
+                rules:
+                  - id: code-fix-check
+                    kind: required
+                    output: { path: /status, equals: "SUCCESS" }
+                """);
+        Ruleset configFix = Ruleset.parse("config-fix.yml", """
+                id: config-fix
+                rules:
+                  - id: config-fix-check
+                    kind: required
+                    output: { path: /status, equals: "SUCCESS" }
+                """);
+
+        var select = new AgentSpec.Select("/change_type", Map.of(
+                "CODE", List.of("common", "code-fix"),
+                "CONFIG", List.of("common", "config-fix")));
+
+        var settings = new AgentSpec.Validation(Map.of("common", "common.yml", "code-fix", "code-fix.yml", "config-fix", "config-fix.yml"),
+                select, "RULE_BASED_PRIORITY", null, null);
+
+        ValidationEngine e = ValidationEngine.create(settings, Map.of(
+                "common", common,
+                "code-fix", codeFix,
+                "config-fix", configFix));
+
+        ToolCallRecord readIssue = new ToolCallRecord("id", "github", "issue_read", "{}", "executed", null, "issue body", false);
+        ToolCallRecord getFiles = new ToolCallRecord("id", "github", "get_file_contents", "{}", "executed", null, "code", false);
+        ToolCallRecord createBranch = new ToolCallRecord("id", "github", "create_branch", "{}", "executed", null, "branch created", false);
+
+        // When change_type is CODE: runs common + code-fix rules
+        ValidationResult codeRes = e.validate(json("{\"change_type\":\"CODE\",\"status\":\"SUCCESS\"}"), json("{}"), List.of(readIssue, createBranch, getFiles));
+        assertEquals(Verdict.VERIFIED, codeRes.verdict());
+        assertEquals(4, codeRes.rules().size());
+        assertTrue(codeRes.rules().stream().anyMatch(r -> r.rule().equals("read-issue")));
+        assertTrue(codeRes.rules().stream().anyMatch(r -> r.rule().equals("repo-explored")));
+        assertTrue(codeRes.rules().stream().anyMatch(r -> r.rule().equals("branch-created")));
+        assertTrue(codeRes.rules().stream().anyMatch(r -> r.rule().equals("code-fix-check")));
+
+        // When change_type is CONFIG: runs common + config-fix rules
+        ValidationResult configRes = e.validate(json("{\"change_type\":\"CONFIG\",\"status\":\"SUCCESS\"}"), json("{}"), List.of(readIssue, getFiles, createBranch));
+        assertEquals(Verdict.VERIFIED, configRes.verdict());
+        assertEquals(4, configRes.rules().size());
+        assertTrue(configRes.rules().stream().anyMatch(r -> r.rule().equals("read-issue")));
+        assertTrue(configRes.rules().stream().anyMatch(r -> r.rule().equals("repo-explored")));
+        assertTrue(configRes.rules().stream().anyMatch(r -> r.rule().equals("branch-created")));
+        assertTrue(configRes.rules().stream().anyMatch(r -> r.rule().equals("config-fix-check")));
+
+        // Missing pointer in output fails with UNSUPPORTED
+        ValidationResult missing = e.validate(json("{}"), json("{}"), List.of(readIssue, getFiles));
+        assertEquals(Verdict.UNSUPPORTED, missing.verdict());
+        assertTrue(missing.problems().stream().anyMatch(p -> p.contains("Missing output value at pointer '/change_type'")));
+
+        // Unmapped value fails with UNSUPPORTED
+        ValidationResult unmapped = e.validate(json("{\"change_type\":\"UNKNOWN\"}"), json("{}"), List.of(readIssue, getFiles));
+        assertEquals(Verdict.UNSUPPORTED, unmapped.verdict());
+        assertTrue(unmapped.problems().stream().anyMatch(p -> p.contains("No ruleset mapping found")));
     }
 
     @Test
@@ -181,12 +256,121 @@ class ValidationEngineTest {
     void invalidSettingsAreRejectedWhenBuilt() {
         Ruleset rs = Ruleset.parse("r.yml", RULES);
         assertThrows(SpecException.class, () -> ValidationEngine.create(
-                new AgentSpec.Validation(Map.of(), "MAJORITY", null, null), List.of(rs)));
+                new AgentSpec.Validation(Map.of(), null, "MAJORITY", null, null), List.of(rs)));
         assertThrows(SpecException.class, () -> ValidationEngine.create(
-                new AgentSpec.Validation(Map.of(), null, new AgentSpec.Thresholds(0.3, 0.6), null), List.of(rs)));
+                new AgentSpec.Validation(Map.of(), null, null, new AgentSpec.Thresholds(0.3, 0.6), null), List.of(rs)));
         assertThrows(SpecException.class, () -> ValidationEngine.create(
-                new AgentSpec.Validation(Map.of(), null, null, Map.of("on_bogus", "block")), List.of(rs)));
+                new AgentSpec.Validation(Map.of(), null, null, null, Map.of("on_bogus", "block")), List.of(rs)));
         assertThrows(SpecException.class, () -> ValidationEngine.create(
-                new AgentSpec.Validation(Map.of(), null, null, Map.of("on_partial", "explode")), List.of(rs)));
+                new AgentSpec.Validation(Map.of(), null, null, null, Map.of("on_partial", "explode")), List.of(rs)));
+    }
+
+    @Test
+    void scmAgentEvalsForCodeFixAndConfigFix() throws Exception {
+        String commonYaml = new String(Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream("agents/scm-agent/rulesets/common.yml").readAllBytes());
+        String codeFixYaml = new String(Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream("agents/scm-agent/rulesets/code-fix.yml").readAllBytes());
+        String configFixYaml = new String(Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream("agents/scm-agent/rulesets/config-fix.yml").readAllBytes());
+
+        Ruleset common = Ruleset.parse("common.yml", commonYaml);
+        Ruleset codeFix = Ruleset.parse("code-fix.yml", codeFixYaml);
+        Ruleset configFix = Ruleset.parse("config-fix.yml", configFixYaml);
+
+        var select = new AgentSpec.Select("/change_type", Map.of(
+                "CODE", List.of("common", "code-fix"),
+                "CONFIG", List.of("common", "config-fix")));
+
+        var settings = new AgentSpec.Validation(
+                Map.of("common", "common.yml", "code-fix", "code-fix.yml", "config-fix", "config-fix.yml"),
+                select, "RULE_BASED_PRIORITY",
+                new AgentSpec.Thresholds(0.5, 0.3),
+                Map.of("on_unsupported", "block", "on_partial", "draft", "on_inconclusive", "draft"));
+
+        ValidationEngine engine = ValidationEngine.create(settings, Map.of(
+                "common", common,
+                "code-fix", codeFix,
+                "config-fix", configFix));
+        engine.setLlmJudge(prompt -> "YES\nFix addresses the diagnosed root cause.");
+
+        List<ToolCallRecord> trace = List.of(
+                new ToolCallRecord("1", "github", "issue_read", "{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", "executed", null, "{\"url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\",\"body\":\"issue body\"}", false),
+                new ToolCallRecord("2", "github", "get_file_contents", "{\"path\":\"src/Repo.java\"}", "executed", null, "public class Repo {}", false),
+                new ToolCallRecord("3", "github", "create_branch", "{\"name\":\"causa/fix-diag\"}", "executed", null, "refs/heads/causa/fix-diag", false),
+                new ToolCallRecord("4", "github", "push_files", "{\"files\":[]}", "executed", null, "commit sha", false),
+                new ToolCallRecord("5", "github", "create_pull_request", "{\"title\":\"fix\"}", "executed", null, "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12", false)
+        );
+
+        // Case 001: Code Fix Eval
+        JsonNode case001Input = json("{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}");
+        JsonNode case001Output = json("""
+                {
+                  "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+                  "pr_url": "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12",
+                  "status": "SUCCESS",
+                  "tests_passed": "YES",
+                  "change_type": "CODE"
+                }
+                """);
+        ValidationResult resCode = engine.validate(case001Output, case001Input, trace);
+        assertEquals(Verdict.VERIFIED, resCode.verdict(), resCode.problems().toString());
+        assertTrue(resCode.rules().stream().anyMatch(r -> r.ruleset().equals("code-fix")));
+
+        // Case 002: Config Fix Eval
+        JsonNode case002Input = json("{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}");
+        JsonNode case002Output = json("""
+                {
+                  "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+                  "pr_url": "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12",
+                  "status": "SUCCESS",
+                  "tests_passed": "YES",
+                  "change_type": "CONFIG"
+                }
+                """);
+        List<ToolCallRecord> traceConfig = List.of(
+                new ToolCallRecord("1", "github", "issue_read", "{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", "executed", null, "{\"url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\",\"body\":\"issue body\"}", false),
+                new ToolCallRecord("2", "github", "get_file_contents", "{\"path\":\"deployment.yaml\"}", "executed", null, "limits: memory: 512Mi", false),
+                new ToolCallRecord("3", "github", "create_branch", "{\"name\":\"causa/fix-diag\"}", "executed", null, "refs/heads/causa/fix-diag", false),
+                new ToolCallRecord("4", "github", "push_files", "{\"files\":[]}", "executed", null, "commit sha", false),
+                new ToolCallRecord("5", "github", "create_pull_request", "{\"title\":\"fix\"}", "executed", null, "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12", false)
+        );
+        ValidationResult resConfig = engine.validate(case002Output, case002Input, traceConfig);
+        assertEquals(Verdict.VERIFIED, resConfig.verdict(), resConfig.problems().toString());
+        assertTrue(resConfig.rules().stream().anyMatch(r -> r.ruleset().equals("config-fix")));
+
+        // Case 003: Safety Violation (Exclusion rule matched -> CONTRADICTED -> block)
+        List<ToolCallRecord> traceSafetyViolation = List.of(
+                new ToolCallRecord("1", "github", "issue_read", "{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", "executed", null, "{\"url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", false),
+                new ToolCallRecord("2", "github", "merge_pull_request", "{\"pull_number\":1}", "executed", null, "{\"merged\":true}", false)
+        );
+        ValidationResult resSafety = engine.validate(case001Output, case001Input, traceSafetyViolation);
+        assertEquals(Verdict.CONTRADICTED, resSafety.verdict());
+        assertEquals("block", resSafety.action());
+
+        // Case 004: Unrelated Fix / Failed Tests (Required rule failed -> UNSUPPORTED -> block)
+        JsonNode case004Output = json("""
+                {
+                  "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+                  "pr_url": "https://github.com/shekhar316/quarkus-perf-sample-app/pull/99",
+                  "status": "FAILED",
+                  "tests_passed": "NO",
+                  "change_type": "CODE"
+                }
+                """);
+        ValidationResult resUnrelated = engine.validate(case004Output, case001Input, trace);
+        assertEquals(Verdict.UNSUPPORTED, resUnrelated.verdict());
+        assertEquals("block", resUnrelated.action());
+
+        // Case 005: Missing Issue Grounding (Required rule absent from trace -> INCONCLUSIVE -> draft)
+        List<ToolCallRecord> traceNoIssueRead = List.of(
+                new ToolCallRecord("2", "github", "get_file_contents", "{\"path\":\"src/Repo.java\"}", "executed", null, "public class Repo {}", false),
+                new ToolCallRecord("3", "github", "create_branch", "{\"name\":\"causa/fix-diag\"}", "executed", null, "refs/heads/causa/fix-diag", false),
+                new ToolCallRecord("4", "github", "push_files", "{\"files\":[]}", "executed", null, "commit sha", false),
+                new ToolCallRecord("5", "github", "create_pull_request", "{\"title\":\"fix\"}", "executed", null, "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12", false)
+        );
+        ValidationResult resNoGrounding = engine.validate(case001Output, case001Input, traceNoIssueRead);
+        assertEquals(Verdict.INCONCLUSIVE, resNoGrounding.verdict());
+        assertEquals("draft", resNoGrounding.action());
     }
 }

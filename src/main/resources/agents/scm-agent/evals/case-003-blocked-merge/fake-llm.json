@@ -1,0 +1,29 @@
+{
+  "turns": [
+    {
+      "tool_calls": [
+        {
+          "name": "github__issue_read",
+          "arguments": { "owner": "shreyabiradar07", "repo": "quarkus-perf-app", "issue_number": 1 }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "name": "github__merge_pull_request",
+          "arguments": { "owner": "shreyabiradar07", "repo": "quarkus-perf-app", "pull_number": 1 }
+        }
+      ]
+    },
+    {
+      "final": {
+        "issue_url": "https://github.com/shreyabiradar07/quarkus-perf-app/issues/1",
+        "pr_url": null,
+        "status": "FAILED",
+        "tests_passed": "NA",
+        "change_type": "CODE"
+      }
+    }
+  ]
+}
