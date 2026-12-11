@@ -1,0 +1,15 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: causa-app
+  labels:
+    app.kubernetes.io/name: causa-app
+spec:
+  to:
+    kind: Service
+    name: causa-app
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

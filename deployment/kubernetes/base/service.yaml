@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: causa-app
+  labels:
+    app.kubernetes.io/name: causa-app
+    app.kubernetes.io/component: backend
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: causa-app
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    protocol: TCP

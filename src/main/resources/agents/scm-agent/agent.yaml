@@ -1,0 +1,79 @@
+# scm-agent: turns a GitHub issue (typically a Causa RCA with a "diag_..." id) into a code fix and a pull request,
+# using only the GitHub MCP server (no shell, no clone). See README.md for the flow and limitations.
+# LLM credentials live in application.properties (causa.llm.providers.*); the GitHub token lives in mcp.json headers
+# (${GITHUB_TOKEN}). This file holds no secrets.
+apiVersion: causa/v1
+id: scm-agent
+version: 1.3.0
+description: Treats a GitHub issue / RCA as a lead, verifies the real cause in the code, commits permanent and temporary fixes (with explanatory comments) on a diag-named branch, opens a PR, checks CI and reports back.
+
+capabilities: [scm-fix, pull-request]
+trigger: { type: manual }
+
+llm:
+  provider: vertex
+  model: claude-opus-4-6
+  temperature: 0.1
+  max_tool_iterations: 60             # model turns that request tools (one turn may request several calls)
+
+prompts:
+  system: prompts/system.md
+  task:   prompts/task.md
+
+skills: [issue-triage, repo-navigation-mcp, symptom-analysis, pr-authoring, ci-check]
+
+# Tool permissions (enforced by causa-app, default deny). Names are "<server>.<tool>" as advertised by the
+# GitHub MCP server (toolsets repos, issues, pull_requests, actions). Writes are limited to: create a branch,
+# push files to it, open a PR, comment on the issue. Commits go through push_files only (no blob SHA needed).
+mcp:
+  servers: [github]
+  allow_tools:
+    - "github.issue_read"
+    - "github.get_file_contents"
+    - "github.search_code"
+    - "github.list_commits"
+    - "github.get_commit"
+    - "github.list_branches"
+    - "github.list_pull_requests"
+    - "github.search_pull_requests"
+    - "github.pull_request_read"
+    - "github.actions_list"
+    - "github.actions_get"
+    - "github.get_job_logs"
+    - "github.create_branch"
+    - "github.push_files"
+    - "github.create_pull_request"
+    - "github.add_issue_comment"
+  deny_tools:
+    - "*merge*"
+    - "*delete*"
+    - "*fork*"
+    - "*create_repository*"
+    - "*issue_write*"
+    - "*update_*"
+    - "*run_trigger*"
+    - "*review*"
+
+permissions: { network: [], filesystem: none, write: true }
+# max_result_bytes must fit the largest file the agent reads (an RCA issue body alone is ~25 KB).
+# Read budget (prompt-enforced): 25 for exploration + 6 for the review scan; max_tokens must fit a push_files call carrying several complete files.
+limits: { timeout: 900s, max_tool_calls: 90, max_result_bytes: 60000, max_tokens: 32000 }
+
+input:
+  schema: schemas/input.schema.json
+
+output:
+  schema: schemas/output.schema.json
+
+# Rules cannot be conditional, so the weights are chosen so that every legitimate end state
+# (PR_CREATED, BRANCH_COMMITTED, PR_ALREADY_EXISTS, ISSUE_INVALID) can reach VERIFIED. See rulesets/scm.yml.
+validation:
+  evidence_source: trace
+  require_citations: false
+  rulesets:
+    scm: rulesets/scm.yml
+  aggregation: RULE_BASED_PRIORITY
+  thresholds: { supported: 0.5, partial: 0.3 }
+  gate: { on_unsupported: block, on_partial: draft, on_inconclusive: draft }
+
+evals: evals/

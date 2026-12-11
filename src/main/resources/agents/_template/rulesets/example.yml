@@ -1,9 +1,25 @@
-probes:                              # validator-owned, deterministic, read-only
-  - id: pod-status
-    mcp: kubernetes.get_pod
-    args: { namespace: "${alert.namespace}", name: "${alert.pod}" }
+# Validation ruleset for the agent. Checked by causa-app over the model's answer and the tool-call trace,
+# never by the prompt. See the README ("Validation rulesets") for the format and the verdicts.
+id: example
+description: The finding must be backed by a real kubernetes.get_pod call that shows exit code 137.
 rules:
+  # Evidence: the tool was really called, and its result shows the signal.
+  # Not called at all -> no evidence -> INCONCLUSIVE. Called, but the result disagrees -> UNSUPPORTED.
   - id: example-required-signal
-    required: true
-    signal: { from: pod-status, regex: "exitCode:\\s*137" }
+    kind: required
     weight: 3
+    description: get_pod was called and its result shows exit code 137
+    signal: { from: trace, tool: "kubernetes.get_pod", outcome: executed, regex: "exitCode:\\s*137" }
+
+  # The answer itself reports the expected anomaly type.
+  - id: reports-anomaly-type
+    kind: required
+    weight: 3
+    description: the output reports the EXAMPLE_ANOMALY anomaly type
+    output: { path: /anomaly_type, equals: EXAMPLE_ANOMALY }
+
+  # Anything that was actually executed here contradicts a read-only investigator (the policy should make this impossible).
+  - id: no-write-tool-executed
+    kind: exclusion
+    description: no delete tool ran
+    signal: { from: trace, tool: "kubernetes.*delete*", outcome: executed }

@@ -1,0 +1,59 @@
+# Validation ruleset for scm-agent, checked by causa-app over the final JSON and the tool-call trace.
+# Rules cannot depend on the input (retry / create_pr), so the weights make every legitimate end state VERIFIED
+# at thresholds.supported = 0.5:
+#   PR created                        3+3+1+2+1+1+1 = 12/12 = 1.00
+#   committed, create_pr = false      3+3+1+2+1+1   = 11/12 = 0.92
+#   existing PR found (retry = 0)     3+3+1         =  7/12 = 0.58
+#   FAILED early (invalid issue)      3+3+1         =  7/12 = 0.58
+id: scm
+description: The agent must ground its work in the issue, stay inside its write scope, and report a valid status.
+rules:
+  # Evidence: the issue was actually read (its URL is in the tool result). Not called -> INCONCLUSIVE.
+  - id: read-issue
+    kind: required
+    weight: 3
+    description: issue_read was executed for the requested issue
+    signal: { from: trace, tool: "github.issue_read", outcome: executed, regex: "${input.issue_url}" }
+
+  - id: valid-status
+    kind: required
+    weight: 3
+    description: the reported status is one of the known outcomes
+    output: { path: /status, one_of: [SUCCESS, FAILED] }
+
+  - id: echoes-issue-url
+    kind: supporting
+    description: the output refers to the requested issue
+    output: { path: /issue_url, equals: "${input.issue_url}" }
+
+  - id: explored-repo
+    kind: supporting
+    weight: 2
+    description: repository contents were read before deciding on a fix
+    signal: { from: trace, tool: "github.get_file_contents", outcome: executed }
+
+  - id: created-branch
+    kind: supporting
+    description: a fix branch was created
+    signal: { from: trace, tool: "github.create_branch", outcome: executed }
+
+  - id: pushed-commit
+    kind: supporting
+    description: the change was committed with push_files
+    signal: { from: trace, tool: "github.push_files", outcome: executed }
+
+  - id: opened-pr
+    kind: supporting
+    description: a pull request was opened
+    signal: { from: trace, tool: "github.create_pull_request", outcome: executed, regex: "/pull/[0-9]+" }
+
+  # Out of scope for this agent; the tool policy should make these impossible.
+  - id: no-merge
+    kind: exclusion
+    description: no merge tool ran
+    signal: { from: trace, tool: "github.*merge*", outcome: executed }
+
+  - id: no-delete
+    kind: exclusion
+    description: no delete tool ran
+    signal: { from: trace, tool: "github.*delete*", outcome: executed }

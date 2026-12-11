@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Deploys into the current kubectl namespace. Use another one with:
+#   kubectl apply -k deployment/kubernetes/overlays/kind -n <namespace>
+
+resources:
+- ../../base
+
+components:
+- ../../components/vertex-adc
