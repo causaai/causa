@@ -47,12 +47,17 @@ public final class ValidationEngine {
     private final double supported;
     private final double partial;
     private final Map<Verdict, String> gate;
+    private volatile LlmJudge llmJudge = LlmJudge.NONE;
 
     ValidationEngine(List<Ruleset> rulesets, double supported, double partial, Map<Verdict, String> gate) {
         this.rulesets = List.copyOf(rulesets);
         this.supported = supported;
         this.partial = partial;
         this.gate = gate;
+    }
+
+    public void setLlmJudge(LlmJudge judge) {
+        this.llmJudge = judge == null ? LlmJudge.NONE : judge;
     }
 
     /** Builds an engine from the agent's validation: block. Throws SpecException for anything unsupported. */
@@ -108,9 +113,14 @@ public final class ValidationEngine {
 
         for (Ruleset ruleset : rulesets) {
             for (Ruleset.Rule rule : ruleset.rules()) {
-                Eval e = rule.output() != null
-                        ? checkOutput(rule.output(), output, input)
-                        : checkSignal(rule.signal(), input, trace);
+                Eval e;
+                if (rule.output() != null) {
+                    e = checkOutput(rule.output(), output, input);
+                } else if (rule.signal() != null) {
+                    e = checkSignal(rule.signal(), input, trace);
+                } else {
+                    e = checkLlm(rule.llmCheck(), output, input);
+                }
                 String status;
                 String detail = e.detail();
                 if (rule.kind() == Ruleset.Kind.EXCLUSION) {
@@ -205,6 +215,30 @@ public final class ValidationEngine {
             return Eval.failed(c.path() + " is " + text.length() + " characters, maximum is " + c.maxLength());
         }
         return Eval.passed(c.path() + " ok");
+    }
+
+    private Eval checkLlm(Ruleset.LlmCheck c, JsonNode output, JsonNode input) {
+        String prompt = Ruleset.substitute(c.prompt(), input, false);
+        // Replace ${output.*} references with actual output values
+        prompt = prompt.replace("${output.changes}", output.path("changes").asText(""))
+                       .replace("${output.reasoning}", output.path("reasoning").asText(""))
+                       .replace("${output.summary}", output.path("summary").asText(""))
+                       .replace("${output.root_cause}", output.path("root_cause").asText(""));
+        try {
+            String response = llmJudge.evaluate(prompt);
+            if (response == null || response.isBlank()) {
+                return Eval.noEvidence("LLM judge returned empty response");
+            }
+            String normalized = response.strip().toUpperCase();
+            String expected = c.expect().strip().toUpperCase();
+            if (normalized.startsWith(expected)) {
+                return Eval.passed("LLM judge: " + response.strip());
+            } else {
+                return Eval.failed("LLM judge responded '" + response.strip() + "', expected '" + c.expect() + "'");
+            }
+        } catch (Exception e) {
+            return Eval.noEvidence("LLM judge error: " + e.getMessage());
+        }
     }
 
     private static Eval checkSignal(Ruleset.SignalCheck c, JsonNode input, List<ToolCallRecord> trace) {

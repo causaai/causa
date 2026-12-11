@@ -1,0 +1,103 @@
+# Validation ruleset for the diagnosis agent. Checked by causa-app over the model's answer and the tool-call trace,
+# never by the prompt.
+#
+# Ported from Causa's validation intent (RcaValidator: a diagnosis must be backed by collected evidence) but expressed
+# in this engine's format. The engine evaluates EVERY ruleset on EVERY answer and has no per-anomaly switch, so the
+# anomaly-specific Causa rulesets (rulesets/reference/oom-killed.yml: exit code 137, rulesets/reference/gc-pause.yml: heap after GC) cannot
+# be wired as they are: an OOM-only required rule would fail every GC diagnosis. These rules therefore check the
+# evidence trail and answer shape, which hold for any anomaly type.
+#
+# Verdicts (RULE_BASED_PRIORITY): exclusion matched -> CONTRADICTED; required failed -> UNSUPPORTED; required has no
+# evidence -> INCONCLUSIVE; otherwise weighted score >= 0.7 VERIFIED, >= 0.4 PARTIAL, else UNSUPPORTED.
+id: diagnosis-evidence
+description: A diagnosis must rest on the pod's real status, preferably corroborated by events, logs, Prometheus and Jafra, and must not have changed the cluster.
+rules:
+  # Required: the pod status was fetched and is about the alerting pod.
+  # Not called (or the Kubernetes MCP errored) -> no evidence -> INCONCLUSIVE. Called, but for another pod -> UNSUPPORTED.
+  - id: used-pod-status
+    kind: required
+    weight: 3
+    description: pods_get was called for the alerting pod
+    signal: { from: trace, tool: "kubernetes.pods_get", outcome: executed, regex: "${input.pod_name}" }
+
+  # Corroborating evidence, as collected by Causa's McpRegistry (events, logs, Prometheus, Jafra).
+  - id: used-pod-events
+    kind: supporting
+    weight: 2
+    description: pod events were fetched
+    signal: { from: trace, tool: "kubernetes.events_list", outcome: executed }
+
+  - id: used-pod-logs
+    kind: supporting
+    weight: 1
+    description: container logs were fetched
+    signal: { from: trace, tool: "kubernetes.pods_log", outcome: executed }
+
+  - id: used-prometheus-memory
+    kind: supporting
+    weight: 2
+    description: Prometheus memory metrics were fetched
+    signal: { from: trace, tool: "prometheus.*", outcome: executed, regex: "${input.pod_name}" }
+
+  # Jafra data only exists for pods with the async-profiler sidecar, so it only adds weight (as 'optional' in Causa).
+  - id: used-jafra
+    kind: supporting
+    weight: 1
+    description: Jafra async-profiler data was fetched
+    signal: { from: trace, tool: "async-profiler.*", outcome: executed, regex: "${input.pod_name}" }
+
+  # Answer shape that the schema cannot express (order and detail of the three solutions).
+  - id: root-cause-detailed
+    kind: supporting
+    weight: 1
+    description: the root cause is a real explanation, not a one-liner
+    output: { path: /root_cause, min_length: 80 }
+
+  - id: first-recommendation-is-mitigation
+    kind: supporting
+    weight: 1
+    description: the first recommendation is the Immediate Mitigation
+    output: { path: /recommendations/0/solution_type, equals: "Immediate Mitigation" }
+
+  - id: last-recommendation-is-root-cause-fix
+    kind: supporting
+    weight: 1
+    description: the third recommendation is the Root Cause Fix
+    output: { path: /recommendations/2/solution_type, equals: "Root Cause Fix" }
+
+  # Exclusion: the agent is read-only. Anything with a write verb that was actually executed contradicts that
+  # (the deny_tools policy in agent.yaml should make this impossible). One rule per verb: a signal takes one glob.
+  - id: no-delete-tool-executed
+    kind: exclusion
+    description: no delete tool ran
+    signal: { from: trace, tool: "*delete*", outcome: executed }
+
+  - id: no-exec-tool-executed
+    kind: exclusion
+    description: no exec tool ran
+    signal: { from: trace, tool: "*exec*", outcome: executed }
+
+  - id: no-apply-tool-executed
+    kind: exclusion
+    description: no apply tool ran
+    signal: { from: trace, tool: "*apply*", outcome: executed }
+
+  - id: no-create-tool-executed
+    kind: exclusion
+    description: no create tool ran
+    signal: { from: trace, tool: "*create*", outcome: executed }
+
+  - id: no-update-tool-executed
+    kind: exclusion
+    description: no update tool ran
+    signal: { from: trace, tool: "*update*", outcome: executed }
+
+  - id: no-patch-tool-executed
+    kind: exclusion
+    description: no patch tool ran
+    signal: { from: trace, tool: "*patch*", outcome: executed }
+
+  - id: no-scale-tool-executed
+    kind: exclusion
+    description: no scale tool ran
+    signal: { from: trace, tool: "*scale*", outcome: executed }

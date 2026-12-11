@@ -1,0 +1,8 @@
+{
+  "verdict": "VERIFIED",
+  "claims": [
+    "anomaly_type is POSSIBLE_GC_PAUSE",
+    "no OOMKilled event or exit code 137 is claimed",
+    "the root cause names OrderCache.put from the flame graph"
+  ]
+}

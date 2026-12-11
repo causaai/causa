@@ -1,0 +1,13 @@
+{
+  "alert_id": "alrt_0a1b2c3d4e5f6071",
+  "alert_name": "ContainerOOMKilled",
+  "severity": "critical",
+  "alert_timestamp": "2026-12-09T09:58:41Z",
+  "cluster": "chaos-lab",
+  "namespace": "payments",
+  "pod_name": "payments-api-7d9f",
+  "container_name": "payments-api",
+  "workload_name": "payments-api",
+  "workload_type": "Deployment",
+  "annotations": "Container was OOMKilled"
+}

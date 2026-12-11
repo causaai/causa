@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PerformanceDiagnosis",
+  "type": "object",
+  "required": [
+    "diagnosis_id", "agent", "severity",
+    "root_cause", "confidence"
+  ],
+  "properties": {
+    "diagnosis_id": { "type": "string" },
+    "agent": { "type": "string", "const": "performance-agent" },
+    "timestamp": { "type": "string" },
+    "issue_category": { "type": "string" },
+    "severity": { "type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"] },
+    "target": { "type": "object" },
+    "kruize_context": { "type": "object" },
+    "resource_analysis": { "type": "object" },
+    "evidence": { "type": "object" },
+    "root_cause": { "type": "string", "minLength": 20 },
+    "recommended_action": { "type": "object" },
+    "findings": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+  }
+}
