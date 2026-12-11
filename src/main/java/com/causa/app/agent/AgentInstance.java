@@ -234,15 +234,29 @@ public final class AgentInstance {
         ObjectNode copy = rawInput != null && rawInput.isObject()
                 ? ((ObjectNode) rawInput).deepCopy()
                 : JSON.createObjectNode();
-        JsonNode props = inputSchemaNode.path("properties");
+        applyDefaults(copy, inputSchemaNode);
+        return copy;
+    }
+
+    private static void applyDefaults(ObjectNode data, JsonNode schemaNode) {
+        JsonNode props = schemaNode.path("properties");
         Iterator<Map.Entry<String, JsonNode>> it = props.fields();
         while (it.hasNext()) {
             Map.Entry<String, JsonNode> p = it.next();
-            if (!copy.has(p.getKey()) && p.getValue().has("default")) {
-                copy.set(p.getKey(), p.getValue().get("default"));
+            JsonNode propSchema = p.getValue();
+            if (!data.has(p.getKey()) && propSchema.has("default")) {
+                data.set(p.getKey(), propSchema.get("default"));
+            }
+            if ("object".equals(propSchema.path("type").asText(null)) && propSchema.has("properties")) {
+                if (!data.has(p.getKey())) {
+                    data.set(p.getKey(), JSON.createObjectNode());
+                }
+                JsonNode child = data.get(p.getKey());
+                if (child.isObject()) {
+                    applyDefaults((ObjectNode) child, propSchema);
+                }
             }
         }
-        return copy;
     }
 
     static String stripFence(String text) {

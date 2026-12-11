@@ -1,0 +1,92 @@
+# Validation ruleset for perf-agent. Checked by causa-app over the agent's output and the tool-call trace.
+# Format: see Ruleset.java (kind: required | supporting | exclusion; signal.from is always "trace").
+#
+# Limitations of the engine (it only does regex / equals checks over tool results and output fields):
+#  - It has no clock, so the rolling 24h freshness window is applied by the fetch-kruize-recommendations skill.
+#    data-freshness here only checks that the Kruize result carries a monitoring_start_time.
+#  - It cannot compare numbers, so "recommended >= current" is enforced by the generate-diagnosis skill.
+#    no-over-provisioning below catches Kruize reporting over-provisioned notification codes, and
+#    no-resource-reduction catches a negative change in the diagnosis' own delta_summary. The deltas are
+#    computed by the model from raw Kruize values (the skill instructs this), so they are not independently
+#    verified by the engine.
+#  - Signal rules use 'kruize.*Recommendations' to match both getPerformanceOptimizedRecommendations (primary)
+#    and listAllRecommendations (fallback), so diagnoses produced via the fallback path are still validated.
+#  - Rules match any experiment in the trace, not just the trigger's. The engine has no input-scoped signal
+#    matching, so a trace with multiple experiments could satisfy a rule via the wrong one. The skill
+#    instructions mitigate this by requiring exact experiment-name matching before proceeding.
+#
+# Kruize notification codes (autotune RecommendationConstants):
+#   under-provisioned: 323006 CPU request, 323008 CPU limit, 324005 memory request, 324007 memory limit
+#   over-provisioned:  323007, 323009, 324006, 324008
+id: under-provisioning
+description: The diagnosis must be grounded in a fresh, valid, under-provisioned Kruize performance recommendation.
+rules:
+  # --- Experiment is known to Kruize ---
+  - id: experiment-listed
+    kind: supporting
+    weight: 1
+    description: Kruize lists the experiment for the target container
+    signal: { from: trace, tool: "kruize.listAllExperiments", outcome: executed, regex: "\"experiment_name\"\\s*:\\s*\"[^\"]+\\|[^\"]+\\|[^\"]+\\|[^\"]+\"" }
+
+  # --- Recommendation validity (matches the Kruize MCP response structure) ---
+  - id: recommendation-exists
+    kind: required
+    weight: 3
+    description: Kruize returned a short-term performance recommendation with a config for the container
+    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"short_term\"\\s*:\\s*\\{\\s*\"duration_in_hours\"\\s*:\\s*[^,]+,\\s*(\"monitoring_start_time\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*)?\"recommendation_engines\"\\s*:\\s*\\{\\s*\"performance\"" }
+
+  - id: under-provisioned-scope
+    kind: required
+    weight: 2
+    description: Kruize flags at least one resource as under-provisioned (notification codes 323006, 323008, 324005, 324007)
+    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"code\"\\s*:\\s*(323006|323008|324005|324007)\\b" }
+
+  # --- Data freshness (see limitation above) ---
+  - id: data-freshness
+    kind: required
+    weight: 2
+    description: Kruize result carries a monitoring_start_time
+    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"monitoring_start_time\"\\s*:\\s*\"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}" }
+
+  - id: output-timestamp-reported
+    kind: supporting
+    weight: 1
+    description: the diagnosis reports the recommendation timestamp in ISO-8601 form
+    output: { path: /kruize_context/recommendation_timestamp, regex: "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}" }
+
+  # --- Output is consistent with the evidence ---
+  - id: output-category
+    kind: required
+    weight: 2
+    description: the diagnosis is UNDER_PROVISIONING
+    output: { path: /issue_category, equals: "UNDER_PROVISIONING" }
+
+  # --- Corroborating evidence was actually collected ---
+  - id: kruize-metrics
+    kind: supporting
+    weight: 1
+    description: Kruize returned usage metrics (plots) with the recommendation
+    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"plots\"\\s*:\\s*\\{\\s*\"datapoints\"" }
+
+  - id: used-pod-status
+    kind: supporting
+    weight: 1
+    description: pod status was fetched (OOMKilled, restarts)
+    signal: { from: trace, tool: "kubernetes.pods_get", outcome: executed }
+
+  - id: used-pod-logs
+    kind: supporting
+    weight: 1
+    description: pod logs were fetched
+    signal: { from: trace, tool: "kubernetes.pods_log", outcome: executed }
+
+  # --- Must never happen ---
+  - id: no-over-provisioning
+    kind: exclusion
+    description: Kruize reports an over-provisioned resource (codes 323007, 323009, 324006, 324008), so the agent must never recommend reducing resources
+    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"code\"\\s*:\\s*(323007|323009|324006|324008)\\b" }
+
+  - id: no-resource-reduction
+    kind: exclusion
+    description: the diagnosis reports a negative change for a resource, i.e. it would reduce resources
+    output: { path: /resource_analysis/delta_summary, regex: "_change\"\\s*:\\s*\"-" }
