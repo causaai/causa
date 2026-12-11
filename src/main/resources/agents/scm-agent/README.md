@@ -24,10 +24,23 @@ turned off there (permanent fix); one that is off in the repo is flagged ("check
 ## Output
 ```json
 { "issue_url": "https://github.com/owner/repo/issues/1", "pr_url": "https://github.com/owner/repo/pull/2",
-  "status": "SUCCESS", "tests_passed": "YES" }
+  "status": "SUCCESS", "tests_passed": "YES", "change_type": "CODE" }
 ```
 `tests_passed: "NA"` = the repo has no workflows, or there is no CI result (no PR, or still running after the last poll).
-Causa also attaches its `validation` report to the output.
+`change_type` is `CODE` (application source changed) or `CONFIG` (only configuration/manifests changed); it selects the
+validation ruleset. Causa also attaches its `validation` report to the output.
+
+## Validation
+`validation.select` in `agent.yaml` picks rulesets from the output's `change_type`:
+`CODE` → `common` + `code-fix`, `CONFIG` → `common` + `config-fix`.
+- `common`: issue grounding, repo exploration, branch/commit/PR evidence, and the `no-merge` / `no-delete` exclusions.
+- `code-fix` / `config-fix`: change type, tests not failed, source/manifest files inspected, and an `llm_check` judge
+  that asks the agent's model whether the fix addresses the issue.
+
+The exclusions match only executed calls. A merge or delete the model attempts is stopped by `deny_tools`
+and shows as `blocked` in the trace; it does not fail validation (see `evals/case-003-blocked-merge`).
+
+Offline evals: `mvn test -Dtest=ScmAgentEvalTest` replays each `evals/*/fake-llm.json` script, with no real LLM or GitHub.
 
 ## Input
 ```json

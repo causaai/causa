@@ -44,7 +44,9 @@ public record Ruleset(String file, String id, List<Rule> rules, Set<String> vari
 
     public record SignalCheck(String tool, String outcome, String regex) {}
 
-    public record Rule(String id, Kind kind, int weight, String description, OutputCheck output, SignalCheck signal) {}
+    public record LlmCheck(String prompt, String expect) {}
+
+    public record Rule(String id, Kind kind, int weight, String description, OutputCheck output, SignalCheck signal, LlmCheck llmCheck) {}
 
     private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
     private static final Pattern ANY_VAR = Pattern.compile("\\$\\{[^}]*}");
@@ -92,7 +94,7 @@ public record Ruleset(String file, String id, List<Rule> rules, Set<String> vari
         if (!n.isObject()) {
             throw error(file, "each rule must be an object");
         }
-        checkKeys(file, n, Set.of("id", "kind", "weight", "description", "output", "signal"), "rule");
+        checkKeys(file, n, Set.of("id", "kind", "weight", "description", "output", "signal", "llm_check"), "rule");
         String id = n.path("id").asText("");
         if (id.isBlank()) {
             throw error(file, "every rule needs an 'id'");
@@ -111,12 +113,14 @@ public record Ruleset(String file, String id, List<Rule> rules, Set<String> vari
             }
             weight = n.get("weight").asInt();
         }
-        if (n.has("output") == n.has("signal")) {
-            throw error(file, where + ": needs exactly one of 'output' or 'signal'");
+        int checkCount = (n.has("output") ? 1 : 0) + (n.has("signal") ? 1 : 0) + (n.has("llm_check") ? 1 : 0);
+        if (checkCount != 1) {
+            throw error(file, where + ": needs exactly one of 'output', 'signal' or 'llm_check'");
         }
         return new Rule(id, kind, weight, n.path("description").asText(""),
                 n.has("output") ? output(file, where, n.get("output"), variables) : null,
-                n.has("signal") ? signal(file, where, n.get("signal"), variables) : null);
+                n.has("signal") ? signal(file, where, n.get("signal"), variables) : null,
+                n.has("llm_check") ? llmCheck(file, where, n.get("llm_check"), variables) : null);
     }
 
     private static OutputCheck output(String file, String where, JsonNode n, Set<String> variables) {
@@ -166,6 +170,26 @@ public record Ruleset(String file, String id, List<Rule> rules, Set<String> vari
         }
         return new SignalCheck(tool, outcome,
                 n.has("regex") ? track(file, where, n.get("regex").asText(), variables, true) : null);
+    }
+
+    private static LlmCheck llmCheck(String file, String where, JsonNode n, Set<String> variables) {
+        checkKeys(file, n, Set.of("prompt", "expect"), where + ".llm_check");
+        String prompt = n.path("prompt").asText("");
+        if (prompt.isBlank()) {
+            throw error(file, where + ": llm_check.prompt is required");
+        }
+        String expect = n.path("expect").asText("");
+        if (expect.isBlank()) {
+            throw error(file, where + ": llm_check.expect is required (e.g. 'YES', 'RELEVANT')");
+        }
+        Matcher any = ANY_VAR.matcher(prompt);
+        while (any.find()) {
+            Matcher in = INPUT_VAR.matcher(any.group());
+            if (in.matches()) {
+                variables.add(in.group(1));
+            }
+        }
+        return new LlmCheck(prompt, expect);
     }
 
     private static Integer lengthBound(String file, String where, JsonNode n, String key) {

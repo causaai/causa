@@ -1,0 +1,34 @@
+{
+  "calls": [
+    {
+      "server": "github",
+      "tool": "issue_read",
+      "outcome": "executed",
+      "result": "{\"url\":\"https://github.com/shreyabiradar07/quarkus-perf-app/issues/1\"}"
+    },
+    {
+      "server": "github",
+      "tool": "get_file_contents",
+      "outcome": "executed",
+      "result": "public class AccountRepository {}"
+    },
+    {
+      "server": "github",
+      "tool": "create_branch",
+      "outcome": "executed",
+      "result": "refs/heads/causa/fix-bad"
+    },
+    {
+      "server": "github",
+      "tool": "push_files",
+      "outcome": "executed",
+      "result": "commit sha"
+    },
+    {
+      "server": "github",
+      "tool": "create_pull_request",
+      "outcome": "executed",
+      "result": "https://github.com/shreyabiradar07/quarkus-perf-app/pull/99"
+    }
+  ]
+}
