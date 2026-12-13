@@ -158,6 +158,7 @@ public class WorkflowEngine {
             LOG.infof("ISSUE_REUSE runId=%s workflow=%s fingerprint=%s ref=%s (issue exists, only the PR step is retried)",
                     runId, workflow.name(), fingerprint, existing.get());
             bag.put(HandoffBag.GITHUB_ISSUE_REF, existing.get());
+            bag.put(HandoffBag.ISSUE_URL, existing.get());
             return StepOutcome.DONE;
         }
         IssueBodyBuilder.Issue issue = issueBodies.build(bag, fingerprint);
@@ -167,6 +168,7 @@ public class WorkflowEngine {
         }
         dedupe.markHandled(fingerprint, ref);
         bag.put(HandoffBag.GITHUB_ISSUE_REF, ref);
+        bag.put(HandoffBag.ISSUE_URL, ref);
         LOG.infof("ISSUE_CREATED runId=%s workflow=%s fingerprint=%s ref=%s", runId, workflow.name(), fingerprint, ref);
         return StepOutcome.DONE;
     }

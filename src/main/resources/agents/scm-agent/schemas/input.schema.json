@@ -3,7 +3,7 @@
   "title": "ScmAgentInput",
   "type": "object",
   "required": ["repository_url", "issue_url"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "properties": {
     "repository_url": {
       "type": "string",

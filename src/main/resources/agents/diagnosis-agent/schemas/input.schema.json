@@ -4,7 +4,7 @@
   "description": "Enriched alert from the orchestrator. Fields mirror Causa's Alert / WorkloadInfo / AlertMetadata.",
   "type": "object",
   "required": ["alert_name", "namespace", "pod_name", "container_name"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "properties": {
     "alert_id": { "type": "string", "default": "(none)", "description": "Alert id, e.g. alrt_..." },
     "alert_name": { "type": "string", "minLength": 1, "description": "Prometheus alert name, e.g. ContainerHighMemory." },
