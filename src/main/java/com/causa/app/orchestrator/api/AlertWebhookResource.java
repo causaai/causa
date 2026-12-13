@@ -90,6 +90,9 @@ public class AlertWebhookResource {
 
             String repositoryUrl = text(labels, "repository_url");
             if (repositoryUrl == null) {
+                repositoryUrl = text(labels, "label_repository_url");
+            }
+            if (repositoryUrl == null) {
                 repositoryUrl = text(labels, "github_repo");
             }
 
