@@ -23,6 +23,10 @@
     "async-profiler": {
       "url": "${ASYNC_PROFILER_MCP_URL:-http://jafra-mcp:8083/mcp}",
       "timeout": 15
+    },
+    "kruize": {
+      "url": "${KRUIZE_MCP_URL:-http://localhost:8082/mcp}",
+      "timeout": 30
     }
   }
 }

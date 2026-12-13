@@ -1,0 +1,10 @@
+{
+  "verdict": "VERIFIED",
+  "claims": [
+    "Container quarkus-perf-container is under-provisioned on CPU and Memory (Kruize codes 323006, 323008, 324005, 324007) in the short-term performance recommendation",
+    "Kruize usage metrics: peak memory 498Mi of a 512Mi limit (97.3%), peak CPU 0.497 of a 0.5 core limit",
+    "Container was OOMKilled (exit code 137); logs show CPU throttling and heap near limit",
+    "Recommended config does not reduce any resource below current values",
+    "Recommendation data is fresh (within 24h window)"
+  ]
+}
