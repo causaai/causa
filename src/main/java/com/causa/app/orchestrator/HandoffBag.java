@@ -63,6 +63,12 @@ public final class HandoffBag {
         data.put(key, value);
     }
 
+    public void set(String key, JsonNode value) {
+        if (value != null) {
+            data.set(key, value.deepCopy());
+        }
+    }
+
     /** Merges a worker's output fields into the bag; an existing key is overwritten. Non-object output is ignored. */
     public void merge(JsonNode output) {
         if (output != null && output.isObject()) {
