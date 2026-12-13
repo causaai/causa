@@ -8,7 +8,7 @@
       "url": "${GITHUB_MCP_URL:-https://api.githubcopilot.com/mcp/}",
       "timeout": 60,
       "headers": {
-        "Authorization": "Bearer ${GITHUB_TOKEN:-}",
+        "Authorization": "Bearer ${causa.mcp.github.token:-}",
         "X-MCP-Toolsets": "repos,issues,pull_requests,actions"
       }
     },
