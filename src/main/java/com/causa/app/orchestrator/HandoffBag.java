@@ -23,6 +23,7 @@ public final class HandoffBag {
     public static final String GITHUB_ISSUE_REF = "github_issue_ref";
     public static final String CHANGE_KIND = "changeKind";
     public static final String PR_URL = "pr_url";
+    public static final String REPOSITORY_URL = "repository_url";
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
