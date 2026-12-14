@@ -179,9 +179,9 @@ class ConfigRequestValidatorTest {
     class ExternalSlackTests {
 
         @Test
-        @DisplayName("passes for valid SLACK request")
-        void passes_validSlack() {
-            AuthConfig auth = new AuthConfig("WEBHOOK", null, null, "xoxb-token", null, null, null, null);
+        @DisplayName("passes for webhook-only SLACK request (no bot token required)")
+        void passes_webhookOnly() {
+            AuthConfig auth = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
             Map<String, Object> additional = new HashMap<>();
             additional.put("channel", "#alerts");
             ExternalConfigRequest req = externalRequest("slack-prod", "https://hooks.slack.com/services/...", auth, additional);
@@ -191,11 +191,23 @@ class ConfigRequestValidatorTest {
         @Test
         @DisplayName("throws when channel is missing in additional_config for SLACK")
         void throws_missingChannel() {
-            AuthConfig auth = new AuthConfig("WEBHOOK", null, null, "xoxb-token", null, null, null, null);
+            AuthConfig auth = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
             ExternalConfigRequest req = externalRequest("slack-prod", "https://hooks.slack.com/services/...", auth, Map.of());
             assertThatThrownBy(() -> validator.validateExternal("SLACK", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("channel");
+        }
+
+        @Test
+        @DisplayName("throws when url is missing for SLACK")
+        void throws_missingUrl() {
+            AuthConfig auth = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
+            Map<String, Object> additional = new HashMap<>();
+            additional.put("channel", "#alerts");
+            ExternalConfigRequest req = externalRequest("slack-prod", null, auth, additional);
+            assertThatThrownBy(() -> validator.validateExternal("SLACK", req))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("url");
         }
     }
 
