@@ -13,7 +13,7 @@ steps:
     onFailure: abort
   - agent: scm-agent
     operation: run
-    requires: [github_issue_ref, performance_diagnosis_json]
+    requires: [issue_url, performance_diagnosis_json]
     parameters:
       changeKind: CONFIG
     onSuccess: complete

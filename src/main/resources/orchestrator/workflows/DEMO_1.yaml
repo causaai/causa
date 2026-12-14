@@ -11,7 +11,7 @@ steps:
     onFailure: abort
   - agent: scm-agent
     operation: run
-    requires: [github_issue_ref, diagnosis_json]
+    requires: [issue_url, diagnosis_json]
     parameters:
       changeKind: CODE
     onSuccess: complete

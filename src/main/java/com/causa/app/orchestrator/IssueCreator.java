@@ -8,7 +8,7 @@ public interface IssueCreator {
 
     /**
      * @param fingerprint stable id of the finding, also written into the issue body for later lookup
-     * @return the issue reference stored as {@code github_issue_ref}
+     * @return the issue reference stored as {@code issue_url}
      */
     String create(String title, String body, String fingerprint);
 }
