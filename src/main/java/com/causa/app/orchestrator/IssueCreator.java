@@ -8,7 +8,9 @@ public interface IssueCreator {
 
     /**
      * @param fingerprint stable id of the finding, also written into the issue body for later lookup
-     * @return the issue reference stored as {@code issue_url}
+     * @return the full URL of the issue, {@code https://github.com/<owner>/<repo>/issues/<number>}, stored as
+     *         {@code issue_url}. Not an issue number or any other reference: the scm agent's input schema requires
+     *         this exact shape, and the engine fails the step for anything else.
      */
     String create(String title, String body, String fingerprint);
 }
