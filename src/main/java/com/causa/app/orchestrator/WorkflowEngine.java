@@ -162,6 +162,7 @@ public class WorkflowEngine {
     private StepOutcome createGithubIssue(String runId, WorkflowDefinition workflow, HandoffBag bag) {
         String fingerprint = DedupeService.findingFingerprint(bag);
         if (dedupe.isCompleted(fingerprint)) {
+            dedupe.handledIssue(fingerprint).ifPresent(ref -> bag.put(HandoffBag.ISSUE_URL, ref));
             return StepOutcome.DUPLICATE;
         }
         var existing = dedupe.handledIssue(fingerprint);
