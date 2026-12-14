@@ -56,13 +56,16 @@ public class DedupeService {
         completed.add(findingFingerprint);
     }
 
-    /** Stable id of a finding: SHA-256 of the workload and the diagnosis text, first 16 hex chars. */
+    /** Stable id of a finding: SHA-256 of the repository, workload, and diagnosis text, first 16 hex chars. */
     public static String findingFingerprint(HandoffBag bag) {
         String diagnosis = bag.has(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON)
                 ? bag.text(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON)
                 : bag.text(HandoffBag.DIAGNOSIS_JSON);
         String workload = bag.text(HandoffBag.TARGET_WORKLOAD);
-        String source = (workload == null ? "" : workload) + "\n" + (diagnosis == null ? "" : diagnosis);
+        String repoUrl = bag.has(HandoffBag.REPOSITORY_URL) ? bag.text(HandoffBag.REPOSITORY_URL) : "";
+        String source = (repoUrl == null ? "" : repoUrl) + "\n"
+                + (workload == null ? "" : workload) + "\n"
+                + (diagnosis == null ? "" : diagnosis);
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(source.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest).substring(0, 16);
