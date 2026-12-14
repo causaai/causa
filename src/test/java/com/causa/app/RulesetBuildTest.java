@@ -90,7 +90,27 @@ class RulesetBuildTest {
         Files.writeString(dir.resolve("agent.yaml"), withBadSelect);
         var loaded = new DirectorySpecSource(tmp).load(dir);
         SpecException e = assertThrows(SpecException.class, () -> builder.build(loaded));
-        assertTrue(e.getMessage().contains("must be a JSON Pointer"), e.getMessage());
+        assertTrue(e.getMessage().contains("must be a valid JSON Pointer"), e.getMessage());
+    }
+
+    @Test
+    void malformedSelectPointerEscapeIsRejected(@TempDir Path tmp) throws IOException {
+        Path dir = copyOfHelloWorld(tmp);
+        String agentYaml = Files.readString(dir.resolve("agent.yaml"));
+        String withBadSelect = agentYaml.replace("validation:", "validation:\n  select:\n    by: /change~2type\n    CODE: [greeting]");
+        Files.writeString(dir.resolve("agent.yaml"), withBadSelect);
+        var loaded = new DirectorySpecSource(tmp).load(dir);
+        SpecException e = assertThrows(SpecException.class, () -> builder.build(loaded));
+        assertTrue(e.getMessage().contains("must be a valid JSON Pointer"), e.getMessage());
+    }
+
+    @Test
+    void selectMappingWithInvalidValueTypeIsRejected(@TempDir Path tmp) throws IOException {
+        Path dir = copyOfHelloWorld(tmp);
+        String agentYaml = Files.readString(dir.resolve("agent.yaml"));
+        String withBadSelect = agentYaml.replace("validation:", "validation:\n  select:\n    by: /change_type\n    CODE: 42");
+        Files.writeString(dir.resolve("agent.yaml"), withBadSelect);
+        assertThrows(SpecException.class, () -> new DirectorySpecSource(tmp).load(dir));
     }
 
     @Test
