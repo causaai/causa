@@ -20,7 +20,7 @@ public final class HandoffBag {
     public static final String DIAGNOSIS_JSON = "diagnosis_json";
     public static final String PERFORMANCE_DIAGNOSIS_JSON = "performance_diagnosis_json";
     public static final String OPTIMIZATIONS_FOUND = "optimizations_found";
-    public static final String GITHUB_ISSUE_REF = "github_issue_ref";
+    public static final String ISSUE_URL = "issue_url";
     public static final String CHANGE_KIND = "changeKind";
     public static final String PR_URL = "pr_url";
     public static final String REPOSITORY_URL = "repository_url";

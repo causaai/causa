@@ -32,7 +32,7 @@ Worker agents (diagnosis, performance, scm) do the domain work. The Orchestrator
 | Calling workers | `AgentRegistry.find(name).run(JsonNode)` behind `AgentInvocationGateway` | The existing framework's only invoke path |
 | Handoff to SCM | **Synchronous** in the same run | Orchestrator calls scm right after the issue step |
 | DEMO_2 trigger | **The orchestrator polls the performance agent** on a timer; the performance agent never calls the orchestrator | One playbook owner |
-| GitHub issue | **Created by the orchestrator** in both demos (stub until the GitHub MCP server is ready) | Workers no longer need to produce `github_issue_ref` |
+| GitHub issue | **Created by the orchestrator** in both demos (stub until the GitHub MCP server is ready) | Workers no longer need to produce `issue_url` |
 | Persistence | **Deferred.** No DB; every state change is a log line | Done next time |
 | Validation | **Deferred.** No validation hook yet | Done next time |
 | Dedupe | In memory, lost on restart | Good enough for the first cut |
@@ -89,8 +89,8 @@ else → rejected (OrchestratorException → HTTP 400)
 ALERT
   → WorkflowOrchestrator: dedupe on alert_fingerprint, seed handoff, correlationId
   → step 1  agent diagnosis                    → diagnosis_json
-  → step 2  action create_github_issue         → github_issue_ref   (requires diagnosis_json)
-  → step 3  agent scm, changeKind=CODE         → pr_url             (requires github_issue_ref, diagnosis_json)
+  → step 2  action create_github_issue         → issue_url          (requires diagnosis_json)
+  → step 3  agent scm, changeKind=CODE         → pr_url             (requires issue_url, diagnosis_json)
   → SUCCEEDED, output = final handoff
 ```
 
@@ -100,10 +100,10 @@ ALERT
 timer tick (Demo2Poller; skipped if the previous tick is still running)
   → step 1  agent performance                  → optimizations_found, performance_diagnosis_json
        optimizations_found != true  → run ends as NO_ACTION (normal for most polls)
-  → step 2  action create_github_issue         → github_issue_ref   (requires performance_diagnosis_json)
+  → step 2  action create_github_issue         → issue_url          (requires performance_diagnosis_json)
        finding already completed    → run ends as SKIPPED_DUPLICATE
        finding already has an issue → that issue is reused
-  → step 3  agent scm, changeKind=CONFIG       → pr_url             (requires github_issue_ref, performance_diagnosis_json)
+  → step 3  agent scm, changeKind=CONFIG       → pr_url             (requires issue_url, performance_diagnosis_json)
   → SUCCEEDED, output = final handoff
 ```
 
@@ -149,7 +149,7 @@ Each worker's `input.schema.json` must therefore accept the handoff fields (`cor
 | `diagnosis_json` | diagnosis | issue step, scm (DEMO_1) |
 | `performance_diagnosis_json` | performance | issue step, scm (DEMO_2) |
 | `optimizations_found` | performance | `continueWhen` in DEMO_2 |
-| `github_issue_ref` | **orchestrator** (`create_github_issue`) | scm |
+| `issue_url` | **orchestrator** (`create_github_issue`) | scm |
 | `changeKind` | workflow step `parameters` | scm (`CODE` / `CONFIG`) |
 | `pr_url` | scm | workflow output |
 
@@ -188,7 +188,7 @@ steps:
     onFailure: abort
   - agent: scm
     operation: run
-    requires: [github_issue_ref, diagnosis_json]
+    requires: [issue_url, diagnosis_json]
     parameters:
       changeKind: CODE
     onSuccess: complete
@@ -353,7 +353,7 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
     handoff            JSONB                    NOT NULL DEFAULT '{}'::jsonb,
     -- Example handoff:
     -- {
-    --   "github_issue_ref": "https://github.com/org/repo/issues/42",
+    --   "issue_url": "https://github.com/org/repo/issues/42",
     --   "diagnosis_json": { ... },
     --   "performance_diagnosis_json": { ... },
     --   "change_kind": "CODE",
@@ -462,7 +462,7 @@ CREATE INDEX IF NOT EXISTS idx_validation_results_agent_run
 
 | id | workflow_name | trigger_type | status | alert_id | active_agent_role | handoff (abbrev) |
 |----|---------------|--------------|--------|----------|-------------------|------------------|
-| wfrn_abc… | DEMO_1 | ALERT | RUNNING | alrt_xyz… | scm | `{ "github_issue_ref": "…/issues/42", "diagnosis_json": {…} }` |
+| wfrn_abc… | DEMO_1 | ALERT | RUNNING | alrt_xyz… | scm | `{ "issue_url": "…/issues/42", "diagnosis_json": {…} }` |
 | wfrn_abc… | DEMO_1 | ALERT | COMPLETED | alrt_xyz… | scm | `{ …, "pr_url": "…/pull/7", "change_kind": "CODE" }` |
 
 **`agent_runs`**
@@ -512,7 +512,7 @@ Enforced in `AgentInvocationGateway` / `WorkflowEngine` (see §5.3 and §8.2):
 - `step-timeout` — default 300s per worker call
 - A missing required handoff key fails the step immediately, without calling the worker
 
-On abort the run returns `FAILED` with `failedStep` and `error`, and the handoff so far, so earlier output (for example `github_issue_ref`) is not lost.
+On abort the run returns `FAILED` with `failedStep` and `error`, and the handoff so far, so earlier output (for example `issue_url`) is not lost.
 
 ### Logging (the only observability for now)
 
