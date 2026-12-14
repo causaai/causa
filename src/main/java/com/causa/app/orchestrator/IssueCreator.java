@@ -13,4 +13,17 @@ public interface IssueCreator {
      *         this exact shape, and the engine fails the step for anything else.
      */
     String create(String title, String body, String fingerprint);
+
+    /**
+     * Creates an issue with target repository context.
+     *
+     * @param title issue title
+     * @param body issue body
+     * @param fingerprint stable id of the finding
+     * @param repositoryUrl target GitHub repository URL
+     * @return the issue reference/URL stored as {@code github_issue_ref}
+     */
+    default String create(String title, String body, String fingerprint, String repositoryUrl) {
+        return create(title, body, fingerprint);
+    }
 }

@@ -54,7 +54,7 @@ public class WorkflowEngine {
     @ConfigProperty(name = "causa.orchestrator.max-retries-per-step", defaultValue = "1")
     int maxRetriesPerStep;
 
-    @ConfigProperty(name = "causa.orchestrator.step-timeout", defaultValue = "300s")
+    @ConfigProperty(name = "causa.orchestrator.step-timeout", defaultValue = "600s")
     Duration stepTimeout;
 
     /** Worker calls run on their own threads so the gateway can stop waiting on a slow one. */
@@ -144,6 +144,12 @@ public class WorkflowEngine {
                 throw new OrchestratorException("agent '" + step.agent() + "' returned no JSON object output");
             }
             bag.merge(output);
+            if ("diagnosis-agent".equals(step.agent()) && !bag.has(HandoffBag.DIAGNOSIS_JSON)) {
+                bag.set(HandoffBag.DIAGNOSIS_JSON, output);
+            } else if (("performance".equals(step.agent()) || "perf-agent".equals(step.agent()))
+                    && !bag.has(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON)) {
+                bag.set(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON, output);
+            }
             return StepOutcome.DONE;
         }
         return switch (step.action()) {
@@ -156,6 +162,7 @@ public class WorkflowEngine {
     private StepOutcome createGithubIssue(String runId, WorkflowDefinition workflow, HandoffBag bag) {
         String fingerprint = DedupeService.findingFingerprint(bag);
         if (dedupe.isCompleted(fingerprint)) {
+            dedupe.handledIssue(fingerprint).ifPresent(ref -> bag.put(HandoffBag.ISSUE_URL, ref));
             return StepOutcome.DUPLICATE;
         }
         var existing = dedupe.handledIssue(fingerprint);
@@ -171,7 +178,8 @@ public class WorkflowEngine {
                     runId, workflow.name(), fingerprint, existing.get());
         }
         IssueBodyBuilder.Issue issue = issueBodies.build(bag, fingerprint);
-        String ref = issueCreator.create(issue.title(), issue.body(), fingerprint);
+        String repositoryUrl = bag.has(HandoffBag.REPOSITORY_URL) ? bag.text(HandoffBag.REPOSITORY_URL) : null;
+        String ref = issueCreator.create(issue.title(), issue.body(), fingerprint, repositoryUrl);
         if (ref == null || ref.isBlank()) {
             throw new OrchestratorException("issue creator returned no issue reference");
         }
