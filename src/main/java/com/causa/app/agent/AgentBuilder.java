@@ -139,8 +139,9 @@ public class AgentBuilder {
         }
         if (v.select() != null) {
             AgentSpec.Select sel = v.select();
-            require(sel.by() != null && sel.by().startsWith("/"), label,
-                    "validation.select.by must be a JSON Pointer starting with '/' (e.g. /change_type)");
+            require(sel.by() != null && JSON_POINTER.matcher(sel.by()).matches(), label,
+                    "validation.select.by must be a valid JSON Pointer starting with '/' (e.g. /change_type); "
+                            + "'~' must be escaped as '~0' or '~1'");
             if (sel.mappings() != null) {
                 for (Map.Entry<String, List<String>> entry : sel.mappings().entrySet()) {
                     for (String ref : entry.getValue()) {
@@ -153,6 +154,9 @@ public class AgentBuilder {
         }
         return ValidationEngine.create(v, rulesetMap);
     }
+
+    /** RFC 6901 non-empty JSON Pointer: each reference token may only contain '~' as '~0' or '~1'. */
+    private static final java.util.regex.Pattern JSON_POINTER = java.util.regex.Pattern.compile("(?:/(?:[^/~]|~[01])*)+");
 
     private static void require(boolean ok, String label, String message) {
         if (!ok) {
