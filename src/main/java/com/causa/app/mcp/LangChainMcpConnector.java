@@ -132,8 +132,9 @@ public class LangChainMcpConnector implements McpConnector {
         try {
             return action.apply(client);
         } catch (RuntimeException e) {
-            clients.remove(server, client);
-            close(client);
+            if (clients.remove(server, client)) {
+                LOG.warnf("Retired MCP client for '%s' after failure (not closed — other calls may still be in flight)", server);
+            }
             if (DEMO_MODE) {
                 LOG.warnf("[DEMO] MCP call to '%s' failed, using demo data", server);
                 return null;

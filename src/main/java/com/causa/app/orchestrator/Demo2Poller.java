@@ -23,7 +23,7 @@ public class Demo2Poller {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Inject
-    OrchestratorAgent orchestrator;
+    WorkflowOrchestrator orchestrator;
 
     @ConfigProperty(name = "causa.orchestrator.demo2.enabled", defaultValue = "false")
     boolean enabled;

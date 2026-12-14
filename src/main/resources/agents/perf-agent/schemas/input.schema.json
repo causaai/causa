@@ -15,7 +15,7 @@
         "workload_kind": { "type": "string", "default": "Deployment", "description": "Workload type (Deployment, StatefulSet, etc.)" },
         "workload_name": { "type": "string", "description": "Deployment or StatefulSet name" },
         "container_name": { "type": "string", "description": "Container name within the workload" },
-        "selector_label": { "type": "string", "default": "ibm.runtimes.monitoring=true", "description": "Label selector used by Kruize bulk jobs" }
+        "selector_label": { "type": "string", "default": "ibm.runtimes.intelligence.monitoring=true", "description": "Label selector used by Kruize bulk jobs" }
       }
     }
   }

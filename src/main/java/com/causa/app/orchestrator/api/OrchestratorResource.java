@@ -1,8 +1,8 @@
 package com.causa.app.orchestrator.api;
 
-import com.causa.app.orchestrator.OrchestratorAgent;
 import com.causa.app.orchestrator.OrchestratorException;
 import com.causa.app.orchestrator.RunStatus;
+import com.causa.app.orchestrator.WorkflowOrchestrator;
 import com.causa.app.orchestrator.WorkflowRunResult;
 import com.causa.app.spec.SpecException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,7 +27,7 @@ import java.util.Map;
 public class OrchestratorResource {
 
     @Inject
-    OrchestratorAgent orchestrator;
+    WorkflowOrchestrator orchestrator;
 
     @POST
     @Path("/{n}")

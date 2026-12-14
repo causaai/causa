@@ -5,6 +5,6 @@
     "workload_kind": "Deployment",
     "workload_name": "quarkus-perf-app",
     "container_name": "quarkus-perf-container",
-    "selector_label": "ibm.runtimes.monitoring=true"
+    "selector_label": "ibm.runtimes.intelligence.monitoring=true"
   }
 }

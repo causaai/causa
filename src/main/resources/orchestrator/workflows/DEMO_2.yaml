@@ -11,7 +11,7 @@ steps:
     requires: [performance_diagnosis_json]
     onSuccess: next
     onFailure: abort
-  - agent: scm
+  - agent: scm-agent
     operation: run
     requires: [github_issue_ref, performance_diagnosis_json]
     parameters:

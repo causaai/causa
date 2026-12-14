@@ -18,6 +18,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
@@ -26,7 +27,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * { "mcpServers": { "hello": { "url": "${HELLO_MCP_URL:-http://localhost:8765/mcp}", "timeout": 10 } } }
  * </pre>
  * Only streamable HTTP servers (a "url") are supported; "timeout" is in seconds (default 10).
- * "${NAME}" and "${NAME:-default}" are replaced from the environment.
+ * "${NAME}" and "${NAME:-default}" are resolved via MicroProfile Config (env vars, system properties,
+ * application.properties, .env); NAME may be an env-style name or a dotted property key.
  * The file is the classpath resource /mcp.json, or the file named by causa.mcp.config-file
  * (environment variable CAUSA_MCP_CONFIG_FILE) when set.
  */
@@ -34,7 +36,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class McpJsonConfig implements McpConfig {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Pattern VAR = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?}");
+    private static final Pattern VAR = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_.\\-]*)(?::-([^}]*))?}");
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
     @ConfigProperty(name = "causa.mcp.config-file")
@@ -81,10 +83,19 @@ public class McpJsonConfig implements McpConfig {
             throw new SpecException("Cannot read mcp.json from " + source + ": " + e.getMessage(), e);
         }
         try {
-            servers = parse(text, System::getenv);
+            servers = parse(text, McpJsonConfig::lookup);
         } catch (SpecException e) {
             throw new SpecException(source + ": " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Resolves a placeholder through MicroProfile Config, which covers environment variables, system properties,
+     * application.properties and .env. So ${GITHUB_TOKEN} still reads the env var, and ${causa.mcp.github.token}
+     * reads application.properties.
+     */
+    private static String lookup(String name) {
+        return ConfigProvider.getConfig().getOptionalValue(name, String.class).orElse(null);
     }
 
     @Override
@@ -162,7 +173,7 @@ public class McpJsonConfig implements McpConfig {
                 v = m.group(2);
             }
             if (v == null) {
-                throw new SpecException("mcp server '" + name + "': environment variable " + m.group(1)
+                throw new SpecException("mcp server '" + name + "': config property / environment variable " + m.group(1)
                         + " is not set (use ${" + m.group(1) + ":-default} to give it a default)");
             }
             m.appendReplacement(out, Matcher.quoteReplacement(v));

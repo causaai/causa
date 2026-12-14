@@ -7,15 +7,15 @@ import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
- * Entry point for one orchestrator run. It has no LLM and calls no MCP server: it maps the trigger to a
- * workflow, takes the duplicate-run lock, seeds the handoff from the caller's input, runs the
- * {@link WorkflowEngine} and returns the final handoff as the output. Workers are only reached through the
- * engine's gateway.
+ * Entry point for one orchestrator run in CAP (Causa Agentic Platform). It has no LLM and calls no MCP server:
+ * it maps the trigger to a workflow, takes the duplicate-run lock, seeds the handoff from the caller's input,
+ * runs the {@link WorkflowEngine} and returns the final handoff as the output. Workers are only reached through
+ * the engine's gateway.
  */
 @ApplicationScoped
-public class OrchestratorAgent {
+public class WorkflowOrchestrator {
 
-    private static final Logger LOG = Logger.getLogger(OrchestratorAgent.class);
+    private static final Logger LOG = Logger.getLogger(WorkflowOrchestrator.class);
 
     @Inject
     TriggerMapper triggers;
