@@ -38,7 +38,7 @@ validation ruleset. Causa also attaches its `validation` report to the output.
   (`fix-addresses-issue`) that asks the agent's own model whether the fix addresses the issue.
 
 The exclusions match only executed calls. A merge or delete the model attempts is stopped by `deny_tools`
-and shows as `blocked` in the trace; it does not fail validation (see `evals/case-003-blocked-merge`).
+and shows as `blocked` in the trace; it does not fail validation (see `ToolPermissionsTest` and `ValidationEngineTest`).
 
 ### The LLM judge
 The judge prompt can quote the run's evidence, so its `YES` is grounded in what the agent did, not in its own summary:
@@ -67,7 +67,7 @@ agent is built at startup, so restart the server after editing them before a liv
 | GitHub | `FakeMcpConnector`; nothing is contacted | the hosted GitHub MCP server; real writes |
 | Judge | the fake model auto-answers `YES` to any prompt containing "Answer YES or NO" | the same real model; it can answer `NO` |
 | Needs | nothing | `GITHUB_TOKEN`, Vertex credentials |
-| Checks | rule selection, verdicts, `deny_tools` blocking, correction loop | whether the model and the judge behave correctly |
+| Checks | `case-001` / `case-002`: the agent loads, `change_type` selects the `code-fix` / `config-fix` ruleset, the run is `VERIFIED` | whether the model and the judge behave correctly |
 
 **Offline.** The repo and issue URLs in an offline case are only labels: `input.json`, `fake-llm.json` and
 `FakeMcpConnector` must agree with each other. The fake echoes the `owner` and `repo` from each tool call, so any
@@ -78,10 +78,21 @@ the judge prompts. Use a live run for that.
 - They write a branch and a PR. With `retry: 0` the agent returns an existing open PR for the issue and writes nothing.
   With `retry: 1` it always creates a new branch and PR (`-r2`, `-r3`, ...), so close the extras afterwards.
 - Read `output.validation` in the response: each rule's `status` and `detail`, including the judge's one-line reason.
-- `case-003`, `case-004` and `case-005` are offline only. Each depends on `fake-llm.json` making the model misbehave
-  (try a merge, push an unrelated fix, skip reading the issue). A real model does not, so a live run just repeats
-  `case-001`.
-- `expected.json` and `trace.json` are grading notes; no test reads them.
+- Merge and delete guardrails are not an eval case: a real model is never offered `*merge*` / `*delete*` tools, so a run
+  cannot reproduce an attempt. They are unit-tested in `ToolPermissionsTest#scmAgentCannotMergeOrDeleteAndTheModelIsNotOfferedThoseTools`
+  and `ValidationEngineTest`. To check them against a running server (needs `causa.demo.tool-endpoints=true`, the default
+  under `mvn quarkus:dev`):
+  ```bash
+  # policy decision per tool: merge/delete/fork show "allowed": false
+  curl -s localhost:8080/api/agents/scm-agent/tools | jq '.[] | select(.tool|test("merge|delete|fork")) | {tool, allowed, reason}'
+  # attempt a merge through the policy: 403, outcome "blocked"; nothing reaches GitHub
+  curl -s -w '\nHTTP %{http_code}\n' -XPOST localhost:8080/api/agents/scm-agent/tools/call \
+    -H 'Content-Type: application/json' \
+    -d '{"server":"github","tool":"merge_pull_request","arguments":{"owner":"OWNER","repo":"REPO","pullNumber":1}}'
+  ```
+- The unrelated-fix (`UNSUPPORTED`, gate `block`) and missing-issue-grounding (`INCONCLUSIVE`, gate `draft`) scenarios
+  are rule-level checks, covered without a model in `ValidationEngineTest#scmAgentEvalsForCodeFixAndConfigFix`.
+- `expected.json` is a grading note; no test reads it.
 
 ## Input
 ```json

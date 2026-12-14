@@ -68,6 +68,20 @@ class ToolPermissionsTest {
     }
 
     @Test
+    void scmAgentCannotMergeOrDeleteAndTheModelIsNotOfferedThoseTools() {
+        given().contentType(ContentType.JSON)
+                .body("{\"server\":\"github\",\"tool\":\"merge_pull_request\",\"arguments\":{\"owner\":\"o\",\"repo\":\"r\",\"pullNumber\":1}}")
+                .when().post("/api/agents/scm-agent/tools/call").then().statusCode(403)
+                .body("outcome", equalTo("blocked"))
+                .body("reason", containsString("deny_tools"));
+        given().when().get("/api/agents/scm-agent/tools").then().statusCode(200)
+                .body("find { it.tool == 'merge_pull_request' }.allowed", equalTo(false))
+                .body("find { it.tool == 'delete_branch' }.allowed", equalTo(false))
+                .body("find { it.tool == 'create_pull_request' }.allowed", equalTo(true));
+        assertTrue(FakeMcpConnector.received.isEmpty(), "blocked call must not reach the MCP server");
+    }
+
+    @Test
     void serverNotEnabledForTheAgentIsBlocked() {
         given().contentType(ContentType.JSON).body("{\"server\":\"other\",\"tool\":\"say_hello\"}")
                 .when().post("/api/agents/hello-world/tools/call").then().statusCode(403)
