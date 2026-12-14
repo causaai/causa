@@ -58,6 +58,9 @@ public record AgentSpec(
                         map.put(entry.getKey(), strList);
                     } else if (val instanceof String s) {
                         map.put(entry.getKey(), List.of(s));
+                    } else {
+                        throw new SpecException("validation.select mapping '" + entry.getKey()
+                                + "' must be a string or a list of strings");
                     }
                 }
             }

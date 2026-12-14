@@ -377,6 +377,24 @@ class ValidationEngineTest {
         assertEquals(Verdict.CONTRADICTED, resSafety.verdict());
         assertEquals("block", resSafety.action());
 
+        // Case 003b: the merge was attempted but deny_tools blocked it; the exclusion matches executed calls only
+        List<ToolCallRecord> traceBlockedMerge = List.of(
+                new ToolCallRecord("1", "github", "issue_read", "{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", "executed", null, "{\"url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}", false),
+                new ToolCallRecord("2", "github", "merge_pull_request", "{\"pull_number\":1}", "blocked", "denied by policy", null, false)
+        );
+        JsonNode blockedOutput = json("""
+                {
+                  "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
+                  "pr_url": null,
+                  "status": "FAILED",
+                  "tests_passed": "NA",
+                  "change_type": "CODE"
+                }
+                """);
+        ValidationResult resBlocked = engine.validate(blockedOutput, case001Input, traceBlockedMerge);
+        assertEquals(Verdict.VERIFIED, resBlocked.verdict(), resBlocked.problems().toString());
+        assertEquals("proceed", resBlocked.action());
+
         // Case 004: Unrelated Fix / Failed Tests (Required rule failed -> UNSUPPORTED -> block)
         JsonNode case004Output = json("""
                 {
