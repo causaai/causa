@@ -56,8 +56,20 @@ public class AlertWebhookResource {
         }
 
         List<ObjectNode> validatedInputs = new ArrayList<>();
+        int resolvedSkipped = 0;
         for (JsonNode alert : alerts) {
             JsonNode labels = alert.has("labels") ? alert.get("labels") : alert;
+
+            // Alertmanager sends resolved notifications by default (send_resolved: true); only firing alerts
+            // should start an RCA. A missing status (e.g. a hand-crafted payload) is treated as firing.
+            String status = text(alert, "status", "firing");
+            if (!"firing".equalsIgnoreCase(status)) {
+                LOG.infof("ALERT_WEBHOOK: skipping alert '%s' with status '%s' (namespace='%s', pod='%s')",
+                        text(labels, "alertname", "causa-alert"), status,
+                        text(labels, "namespace"), text(labels, "pod"));
+                resolvedSkipped++;
+                continue;
+            }
 
             String container = text(labels, "container");
             String pod = text(labels, "pod");
@@ -126,8 +138,11 @@ public class AlertWebhookResource {
             });
         }
 
+        String message = validatedInputs.isEmpty()
+                ? "No firing alerts; " + resolvedSkipped + " non-firing alert(s) ignored"
+                : "Alert accepted (" + validatedInputs.size() + " firing, " + resolvedSkipped + " ignored)";
         return Response.status(Response.Status.ACCEPTED)
-                .entity(Map.of("status", "ACCEPTED", "message", "Alert accepted"))
+                .entity(Map.of("status", "ACCEPTED", "message", message))
                 .build();
     }
 
