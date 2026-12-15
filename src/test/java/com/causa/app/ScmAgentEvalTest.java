@@ -36,7 +36,7 @@ class ScmAgentEvalTest {
         response.prettyPrint();
 
         response.then().statusCode(200)
-                .body("output.change_type", equalTo("CODE"))
+                .body("output.change_kind", equalTo("CODE"))
                 .body("output.validation.verdict", equalTo("VERIFIED"))
                 .body("output.validation.action", equalTo("proceed"));
     }
@@ -54,7 +54,7 @@ class ScmAgentEvalTest {
         response.prettyPrint();
 
         response.then().statusCode(200)
-                .body("output.change_type", equalTo("CONFIG"))
+                .body("output.change_kind", equalTo("CONFIG"))
                 .body("output.validation.verdict", equalTo("VERIFIED"))
                 .body("output.validation.action", equalTo("proceed"));
     }

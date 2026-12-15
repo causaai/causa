@@ -86,7 +86,7 @@ class RulesetBuildTest {
     void invalidSelectPointerIsRejected(@TempDir Path tmp) throws IOException {
         Path dir = copyOfHelloWorld(tmp);
         String agentYaml = Files.readString(dir.resolve("agent.yaml"));
-        String withBadSelect = agentYaml.replace("validation:", "validation:\n  select:\n    by: change_type\n    CODE: [greeting]");
+        String withBadSelect = agentYaml.replace("validation:", "validation:\n  select:\n    by: change_kind\n    CODE: [greeting]");
         Files.writeString(dir.resolve("agent.yaml"), withBadSelect);
         var loaded = new DirectorySpecSource(tmp).load(dir);
         SpecException e = assertThrows(SpecException.class, () -> builder.build(loaded));
@@ -108,7 +108,7 @@ class RulesetBuildTest {
     void selectMappingWithInvalidValueTypeIsRejected(@TempDir Path tmp) throws IOException {
         Path dir = copyOfHelloWorld(tmp);
         String agentYaml = Files.readString(dir.resolve("agent.yaml"));
-        String withBadSelect = agentYaml.replace("validation:", "validation:\n  select:\n    by: /change_type\n    CODE: 42");
+        String withBadSelect = agentYaml.replace("validation:", "validation:\n  select:\n    by: /change_kind\n    CODE: 42");
         Files.writeString(dir.resolve("agent.yaml"), withBadSelect);
         assertThrows(SpecException.class, () -> new DirectorySpecSource(tmp).load(dir));
     }
@@ -117,7 +117,7 @@ class RulesetBuildTest {
     void selectReferencingUnknownRulesetIsRejected(@TempDir Path tmp) throws IOException {
         Path dir = copyOfHelloWorld(tmp);
         String agentYaml = Files.readString(dir.resolve("agent.yaml"));
-        String withUnknownRuleset = agentYaml.replace("validation:", "validation:\n  select:\n    by: /change_type\n    CODE: [non_existent]");
+        String withUnknownRuleset = agentYaml.replace("validation:", "validation:\n  select:\n    by: /change_kind\n    CODE: [non_existent]");
         Files.writeString(dir.resolve("agent.yaml"), withUnknownRuleset);
         var loaded = new DirectorySpecSource(tmp).load(dir);
         SpecException e = assertThrows(SpecException.class, () -> builder.build(loaded));

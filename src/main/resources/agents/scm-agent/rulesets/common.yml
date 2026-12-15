@@ -20,6 +20,14 @@ rules:
     description: the output refers to the requested issue
     output: { path: /issue_url, equals: "${input.issue_url}" }
 
+  # The change the agent made must be the kind that was requested. Ruleset selection reads the output's change_kind,
+  # so only this input-vs-output comparison catches a CODE/CONFIG mismatch.
+  - id: change-kind-matches-request
+    kind: required
+    weight: 2
+    description: the reported change_kind equals the requested change_kind
+    output: { path: /change_kind, equals: "${input.change_kind}" }
+
   # Repository exploration (source files or manifests)
   - id: explored-repo
     kind: supporting

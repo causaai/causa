@@ -24,17 +24,18 @@ turned off there (permanent fix); one that is off in the repo is flagged ("check
 ## Output
 ```json
 { "issue_url": "https://github.com/owner/repo/issues/1", "pr_url": "https://github.com/owner/repo/pull/2",
-  "status": "SUCCESS", "tests_passed": "YES", "change_type": "CODE" }
+  "status": "SUCCESS", "tests_passed": "YES", "change_kind": "CODE" }
 ```
 `tests_passed: "NA"` = the repo has no workflows, or there is no CI result (no PR, or still running after the last poll).
-`change_type` is `CODE` (application source changed) or `CONFIG` (only configuration/manifests changed); it selects the
+`change_kind` is `CODE` (application source changed) or `CONFIG` (only configuration/manifests changed). The input has the
+same field (the requested kind), and the `change-kind-matches-request` rule requires the two to be equal. The output value selects the
 validation ruleset. Causa also attaches its `validation` report to the output.
 
 ## Validation
-`validation.select` in `agent.yaml` picks rulesets from the output's `change_type`:
+`validation.select` in `agent.yaml` picks rulesets from the output's `change_kind`:
 `CODE` → `common` + `code-fix`, `CONFIG` → `common` + `config-fix`.
 - `common`: issue grounding, repo exploration, branch/commit/PR evidence, and the `no-merge` / `no-delete` exclusions.
-- `code-fix` / `config-fix`: change type, tests not failed, source/manifest files inspected, and an `llm_check` judge
+- `code-fix` / `config-fix`: change kind, tests not failed, source/manifest files inspected, and an `llm_check` judge
   (`fix-addresses-issue`) that asks the agent's own model whether the fix addresses the issue.
 
 The exclusions match only executed calls. A merge or delete the model attempts is stopped by `deny_tools`
@@ -67,7 +68,7 @@ agent is built at startup, so restart the server after editing them before a liv
 | GitHub | `FakeMcpConnector`; nothing is contacted | the hosted GitHub MCP server; real writes |
 | Judge | the fake model auto-answers `YES` to any prompt containing "Answer YES or NO" | the same real model; it can answer `NO` |
 | Needs | nothing | `GITHUB_TOKEN`, Vertex credentials |
-| Checks | `case-001` / `case-002`: the agent loads, `change_type` selects the `code-fix` / `config-fix` ruleset, the run is `VERIFIED` | whether the model and the judge behave correctly |
+| Checks | `case-001` / `case-002`: the agent loads, `change_kind` selects the `code-fix` / `config-fix` ruleset, the run is `VERIFIED` | whether the model and the judge behave correctly |
 
 **Offline.** The repo and issue URLs in an offline case are only labels: `input.json`, `fake-llm.json` and
 `FakeMcpConnector` must agree with each other. The fake echoes the `owner` and `repo` from each tool call, so any
