@@ -26,7 +26,7 @@ rules:
 
   # 4. LLM semantic check: does the committed code fix address the issue?
   - id: fix-addresses-issue
-    kind: supporting
+    kind: required
     weight: 3
     description: LLM confirms the pushed code fix addresses the diagnosed root cause
     llm_check:

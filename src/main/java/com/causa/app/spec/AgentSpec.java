@@ -54,8 +54,11 @@ public record AgentSpec(
                     }
                     Object val = entry.getValue();
                     if (val instanceof List<?> list) {
-                        List<String> strList = list.stream().map(Object::toString).toList();
-                        map.put(entry.getKey(), strList);
+                        if (!list.stream().allMatch(String.class::isInstance)) {
+                            throw new SpecException("validation.select mapping '" + entry.getKey()
+                                    + "' must be a string or a list of strings");
+                        }
+                        map.put(entry.getKey(), list.stream().map(String.class::cast).toList());
                     } else if (val instanceof String s) {
                         map.put(entry.getKey(), List.of(s));
                     } else {

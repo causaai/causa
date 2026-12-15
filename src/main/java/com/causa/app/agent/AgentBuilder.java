@@ -142,13 +142,15 @@ public class AgentBuilder {
             require(sel.by() != null && JSON_POINTER.matcher(sel.by()).matches(), label,
                     "validation.select.by must be a valid JSON Pointer starting with '/' (e.g. /change_kind); "
                             + "'~' must be escaped as '~0' or '~1'");
-            if (sel.mappings() != null) {
-                for (Map.Entry<String, List<String>> entry : sel.mappings().entrySet()) {
-                    for (String ref : entry.getValue()) {
-                        boolean exists = rulesetMap.containsKey(ref)
-                                || rulesetMap.values().stream().anyMatch(r -> r.id().equalsIgnoreCase(ref));
-                        require(exists, label, "validation.select references unknown ruleset '" + ref + "'");
-                    }
+            require(sel.mappings() != null && !sel.mappings().isEmpty(), label,
+                    "validation.select must define at least one mapping");
+            for (Map.Entry<String, List<String>> entry : sel.mappings().entrySet()) {
+                require(entry.getValue() != null && !entry.getValue().isEmpty(), label,
+                        "validation.select mapping '" + entry.getKey() + "' must select at least one ruleset");
+                for (String ref : entry.getValue()) {
+                    boolean exists = rulesetMap.containsKey(ref)
+                            || rulesetMap.values().stream().anyMatch(r -> r.id().equalsIgnoreCase(ref));
+                    require(exists, label, "validation.select references unknown ruleset '" + ref + "'");
                 }
             }
         }

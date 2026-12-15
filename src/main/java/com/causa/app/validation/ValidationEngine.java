@@ -67,12 +67,20 @@ public final class ValidationEngine {
     public static ValidationEngine create(AgentSpec.Validation v, List<Ruleset> rulesets) {
         Map<String, Ruleset> map = new java.util.LinkedHashMap<>();
         for (Ruleset r : rulesets) {
-            map.put(r.id(), r);
+            if (map.put(r.id(), r) != null) {
+                throw new SpecException("Duplicate ruleset id '" + r.id() + "'");
+            }
         }
         return create(v, map);
     }
 
     public static ValidationEngine create(AgentSpec.Validation v, Map<String, Ruleset> rulesets) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (Ruleset r : rulesets.values()) {
+            if (!ids.add(r.id().toLowerCase(java.util.Locale.ROOT))) {
+                throw new SpecException("Duplicate ruleset id '" + r.id() + "'");
+            }
+        }
         if (v != null && v.aggregation() != null && !v.aggregation().equals("RULE_BASED_PRIORITY")) {
             throw new SpecException("validation.aggregation '" + v.aggregation() + "' is not supported (only RULE_BASED_PRIORITY)");
         }
