@@ -1,4 +1,4 @@
-# Validation ruleset for perf-agent. Checked by causa-app over the agent's output and the tool-call trace.
+# Validation ruleset for performance-agent. Checked by causa-app over the agent's output and the tool-call trace.
 # Format: see Ruleset.java (kind: required | supporting | exclusion; signal.from is always "trace").
 #
 # Mixed cases: a container qualifies when at least one resource is under-provisioned, even if another one is

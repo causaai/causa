@@ -57,7 +57,7 @@ final class Fakes {
         static JsonNode defaultOutput(String agent) {
             return switch (agent) {
                 case "diagnosis-agent" -> obj("{\"diagnosis_json\":{\"cause\":\"heap exhaustion\"}}");
-                case "performance" -> obj("{\"optimizations_found\":true,"
+                case "performance-agent" -> obj("{\"optimizations_found\":true,"
                         + "\"performance_diagnosis_json\":{\"recommendation\":\"raise memory limit to 2Gi\"}}");
                 case "scm-agent" -> obj("{\"pr_url\":\"https://github.com/acme/app/pull/7\"}");
                 default -> throw new IllegalStateException("no default output for " + agent);

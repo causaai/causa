@@ -1,4 +1,4 @@
-# Performance Agent (`perf-agent`)
+# Performance Agent (`performance-agent`)
 
 Monitors Kruize recommendations for under-provisioned containers and generates a Performance Diagnosis JSON.
 
@@ -48,11 +48,11 @@ Server URLs are set in `src/main/resources/mcp.json` (`KRUIZE_MCP_URL`, `KUBERNE
 - Usage metrics (CPU and memory min/median/max) come from the `plots` of the chosen Kruize recommendation term. Kruize box plots are a preview feature and off by default, so the diagnosis leaves `evidence.kruize_metrics` out when they are missing.
 - Under-provisioning is read from Kruize notification codes (323006, 323008, 324005, 324007). At least one under-provisioned code is enough. Over-provisioned codes (323007, 323009, 324006, 324008) do not fail validation, but a negative change in the diagnosis' `delta_summary` makes the ruleset return CONTRADICTED.
 - The validation engine cannot check the 24h freshness window or "recommended >= current". The skills apply both checks.
-- The trigger is `manual`: the Orchestration Agent calls perf-agent periodically, so this agent has no scheduler of its own.
+- The trigger is `manual`: the Orchestration Agent calls performance-agent periodically, so this agent has no scheduler of its own.
 - Validation thresholds are 0.5 / 0.3 and `require_citations` is false, because the runtime records the model's own tool-call ids rather than `call#N`.
 - Prompts and skills name tools as the model sees them (`kruize__getPerformanceOptimizedRecommendations`); `agent.yaml` uses `kruize.getPerformanceOptimizedRecommendations`.
 - The default `selector_label` is `ibm.runtimes.intelligence.monitoring=true`, the label used by Kruize Optimizer's bulk jobs and the `collect-pod-logs` skill's pod selector.
 
 ## Usage
-causa build-agent agents/perf-agent     # validate, build, dry-run
+causa build-agent agents/performance-agent     # validate, build, dry-run
 causa pack-configmap agents/            # package for deployment

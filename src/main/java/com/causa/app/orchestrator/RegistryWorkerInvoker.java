@@ -61,7 +61,7 @@ public class RegistryWorkerInvoker implements WorkerInvoker {
                     .set("diagnosis_json", MAPPER.createObjectNode()
                             .put("root_cause", "heap exhaustion in payment service")
                             .put("confidence", 0.95));
-            case "performance" -> MAPPER.createObjectNode()
+            case "performance-agent" -> MAPPER.createObjectNode()
                     .put("optimizations_found", true)
                     .set("performance_diagnosis_json", MAPPER.createObjectNode()
                             .put("recommendation", "raise memory limit to 2Gi"));

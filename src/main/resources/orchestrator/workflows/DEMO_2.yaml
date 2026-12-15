@@ -2,7 +2,7 @@
 # run ends as NO_ACTION. Otherwise the orchestrator raises the GitHub issue and scm opens a config PR.
 name: DEMO_2
 steps:
-  - agent: performance
+  - agent: performance-agent
     operation: run
     continueWhen: optimizations_found
     onSuccess: next
