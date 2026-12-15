@@ -1,6 +1,6 @@
 ---
 id: task
-version: 1.3.0
+version: 1.4.0
 inputs: [repository_url, issue_url, change_kind, base_branch, create_pr, retry, ci_max_polls]
 output_schema: ../schemas/output.schema.json
 ---
@@ -18,6 +18,58 @@ Investigate the problem described in the GitHub issue below, fix it, and report 
 - ci_max_polls: {{ci_max_polls}}
 
 Derive `owner` and `repo` from the repository URL (drop a trailing `.git`) and the issue number from the issue URL.
+
+# Mode: CODE or CONFIG
+First read the issue (`github__issue_read`, `method: "get"`) and look at its **title**.
+- If the title contains "performance config" or "configuration optimization" (case-insensitive, e.g.
+  `[Causa] Configuration optimization: <workload>`), the run is in **CONFIG mode**: follow the section
+  "CONFIG mode" below and **ignore P1–P11**.
+- Otherwise the run is in **CODE mode**: follow P1–P11 as written.
+
+# CONFIG mode (performance configuration issues)
+Only deployment configuration is changed: CPU/memory requests and limits, and any other setting the issue explicitly
+suggests. **No source code is touched, no code investigation is done, no CI/workflow check is done.** The suggested
+values are in the issue; do not invent your own.
+
+**C1. Read the issue.** Extract:
+- `diag_id`: `"diagnosis_id"` (e.g. `perf-diag-...`) from the diagnosis JSON, else `"id": "diag_..."`, else `issue-<number>`.
+- Target: `target.namespace`, `target.workload_kind`, `target.workload_name`, `target.container_name`.
+- Suggested values: `recommended_action.patch_values` (`resources.requests.cpu`, `resources.limits.cpu`,
+  `resources.requests.memory`, `resources.limits.memory`), cross-checked with `resource_analysis.recommended_config`
+  and `current_config`. Also any other setting the issue explicitly asks to change (e.g. replicas, heap options).
+If there are no suggested values: `FAILED`, no writes. STOP.
+
+**C2. Existing work** (only when retry = 0): `github__list_pull_requests` (`state: "open"`); if a PR has a head branch
+starting with `causa/fix-<diag_id>` or references this issue URL or `#<number>`: `SUCCESS` with that `pr_url`,
+`tests_passed: "NA"`. Make NO writes. STOP.
+
+**C3. Find the deployment files.** Read-only, at most **15** reads, deployment config only: Kubernetes manifests (all
+directories), overlays, Helm values/templates, compose files, run scripts. Do not read source code. Keep every file
+whose workload/namespace/container matches the target (all variants, not only the first).
+**If no deployment file for the target is found:** add one comment on the issue with `github__add_issue_comment`
+(what was searched, that no deployment file for `<namespace>/<workload>/<container>` exists in this repository, and
+the suggested values so a human can apply them). Create no branch, no commit, no PR. Answer `FAILED`,
+`pr_url: null`, `tests_passed: "NA"`. STOP.
+
+**C4. Create the branch** `causa/fix-<diag_id>` from `{{base_branch}}` (see P6 for the `-r2`, `-r3` rule).
+
+**C5. Commit** with one `github__push_files` call on the new branch. First re-read each file from the new branch
+(`ref: "refs/heads/<branch>"`). For each file change only the matching container's resource values (and other
+explicitly suggested settings) to the suggested values, written in the file's own format (e.g. `600m`, `1`, `512Mi`;
+convert cores/bytes from the issue). Send the COMPLETE file. Add a short comment at each change:
+`# Causa config change (<diag_id>): <old> -> <new>, per <issue_url>`. Leave files that already hold the suggested
+values unchanged and mention them in the PR. Commit message: `chore: apply recommended resource config (<diag_id>)`
++ body + `Refs: <issue_url>`.
+If every matching file already holds the suggested values: no commit; comment on the issue saying so; `FAILED`. STOP.
+
+**C6. Open the PR** (skip if create_pr = false: `SUCCESS`, `pr_url: null`, `tests_passed: "NA"`, STOP) with
+`github__create_pull_request`, using the "Config-only pull request" format of the pr-authoring skill. The body contains
+the issue URL and `Fixes #<number>`.
+
+**C7. Finish.** Do not check GitHub Actions and do not comment on the issue. Answer `SUCCESS`, the PR URL and
+`tests_passed: "NA"`.
+
+# CODE mode
 `change_kind` is the kind of change requested. `CONFIG`: change only configuration or manifests (YAML, properties,
 Dockerfile, deployment files) and do not touch application source. `CODE`: fix the application source (config changes
 that belong to the fix are fine). If the requested kind cannot fix the problem, report `FAILED` and make no writes.

@@ -5,7 +5,7 @@
 # Rule: no secret values in this file, only references (${secret:NAME}, ${env:NAME}).
 # This agent is strictly read-only. It does NOT create GitHub issues; the Orchestration Agent does that.
 apiVersion: causa/v1
-id: performance                       # the id DEMO_2 calls (orchestrator/workflows/DEMO_2.yaml); the folder is still agents/perf-agent
+id: performance
 version: 1.0.0
 description: "Monitors Kruize recommendations for under-provisioned containers and generates a Performance Diagnosis JSON."
 

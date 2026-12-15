@@ -3,7 +3,18 @@
 Turns a GitHub issue (typically a Causa RCA containing a `diag_…` id) into a code fix and a pull request, using only
 the GitHub MCP server: no shell and no clone. Claude reads the repo through MCP, and the conversation is the working memory.
 
-## Flow (one run)
+## CONFIG mode (performance configuration issues)
+If the issue title contains "performance config" or "configuration optimization" (the orchestrator titles these
+`[Causa] Configuration optimization: <workload>`), the agent skips the code investigation and only changes deployment
+configuration:
+1. Read the suggested values from the issue (`recommended_action.patch_values`) and the target workload/container.
+2. `retry=0`: an open PR for the issue already exists → `SUCCESS` with that `pr_url`.
+3. Find every deployment file (manifests, overlays, Helm values, compose, scripts) for the target; no source code is read.
+4. **No deployment file found → comment on the issue, no branch/PR, `FAILED`.**
+5. Otherwise: branch `causa/fix-<diag_id>`, one commit changing only CPU/memory (and other explicitly suggested) values
+   in all matching files, open the PR. No CI/workflow check and no issue comment: `tests_passed: "NA"`.
+
+## Flow (one run, CODE mode)
 | Phase | What | Writes |
 |---|---|---|
 | P1 | Read the issue, extract `diag_id`, root cause, suggested fixes; non-actionable issue → `FAILED` | none |
