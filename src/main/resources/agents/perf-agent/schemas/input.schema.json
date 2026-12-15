@@ -2,21 +2,29 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PerfAgentInput",
   "type": "object",
-  "required": ["recommendation_trigger"],
   "additionalProperties": true,
   "properties": {
+    "target_workload": {
+      "type": "string",
+      "default": "",
+      "description": "Optional workload to look at (from the orchestrator's target-workloads property). Either the workload name, 'namespace/workload', or the full Kruize experiment name 'namespace|kind|workload|container'. Empty means: scan all Kruize recommendations."
+    },
     "recommendation_trigger": {
       "type": "object",
-      "required": ["cluster", "namespace", "workload_name", "container_name"],
       "additionalProperties": false,
+      "description": "Optional explicit target container. Leave empty ({}) to use target_workload or to scan. No defaults are declared here on purpose: a default would make an empty trigger non-empty. The agent applies workload_kind=Deployment and selector_label=ibm.runtimes.intelligence.monitoring=true when they are absent.",
       "properties": {
         "cluster": { "type": "string", "description": "Kubernetes cluster name" },
         "namespace": { "type": "string", "description": "Kubernetes namespace" },
-        "workload_kind": { "type": "string", "default": "Deployment", "description": "Workload type (Deployment, StatefulSet, etc.)" },
+        "workload_kind": { "type": "string", "description": "Workload type (Deployment, StatefulSet, etc.); Deployment when absent" },
         "workload_name": { "type": "string", "description": "Deployment or StatefulSet name" },
         "container_name": { "type": "string", "description": "Container name within the workload" },
-        "selector_label": { "type": "string", "default": "ibm.runtimes.intelligence.monitoring=true", "description": "Label selector used by Kruize bulk jobs" }
-      }
+        "selector_label": { "type": "string", "description": "Label selector used by Kruize bulk jobs; ibm.runtimes.intelligence.monitoring=true when absent" }
+      },
+      "anyOf": [
+        { "maxProperties": 0 },
+        { "required": ["cluster", "namespace", "workload_name", "container_name"] }
+      ]
     }
   }
 }

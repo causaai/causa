@@ -58,6 +58,7 @@
       "final": {
         "diagnosis_id": "perf-diag-20261209-001",
         "agent": "performance-agent",
+        "optimizations_found": true,
         "timestamp": "2026-12-09T10:15:00Z",
         "issue_category": "UNDER_PROVISIONING",
         "severity": "CRITICAL",
