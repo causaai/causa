@@ -20,9 +20,10 @@ public final class HandoffBag {
     public static final String DIAGNOSIS_JSON = "diagnosis_json";
     public static final String PERFORMANCE_DIAGNOSIS_JSON = "performance_diagnosis_json";
     public static final String OPTIMIZATIONS_FOUND = "optimizations_found";
-    public static final String GITHUB_ISSUE_REF = "github_issue_ref";
+    public static final String ISSUE_URL = "issue_url";
     public static final String CHANGE_KIND = "changeKind";
     public static final String PR_URL = "pr_url";
+    public static final String REPOSITORY_URL = "repository_url";
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -60,6 +61,12 @@ public final class HandoffBag {
 
     public void put(String key, String value) {
         data.put(key, value);
+    }
+
+    public void set(String key, JsonNode value) {
+        if (value != null) {
+            data.set(key, value.deepCopy());
+        }
     }
 
     /** Merges a worker's output fields into the bag; an existing key is overwritten. Non-object output is ignored. */

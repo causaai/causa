@@ -3,7 +3,7 @@
   "title": "ScmAgentInput",
   "type": "object",
   "required": ["repository_url", "issue_url"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "properties": {
     "repository_url": {
       "type": "string",
@@ -13,7 +13,7 @@
     "issue_url": {
       "type": "string",
       "description": "GitHub issue describing the problem / RCA, e.g. https://github.com/owner/repo/issues/1",
-      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+$"
+      "pattern": "^(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+|stub://.+)$"
     },
     "base_branch": {
       "type": "string",

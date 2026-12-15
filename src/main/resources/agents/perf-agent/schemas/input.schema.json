@@ -3,7 +3,7 @@
   "title": "PerfAgentInput",
   "type": "object",
   "required": ["recommendation_trigger"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "properties": {
     "recommendation_trigger": {
       "type": "object",

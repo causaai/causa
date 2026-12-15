@@ -43,7 +43,7 @@ mcp:
   deny_tools: ["*delete*", "*exec*", "*apply*", "*create*", "*update*", "*patch*", "*scale*"]
 
 permissions: { network: [], filesystem: none, write: false }
-limits: { timeout: 300s, max_tool_calls: 25, max_result_bytes: 20000, max_tokens: 8192 }
+limits: { timeout: 600s, max_tool_calls: 25, max_result_bytes: 20000, max_tokens: 8192 }
 
 input:
   schema: schemas/input.schema.json

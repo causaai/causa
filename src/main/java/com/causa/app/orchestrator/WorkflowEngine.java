@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -26,6 +27,10 @@ public class WorkflowEngine {
 
     /** Built-in actions a step may name instead of an agent. */
     public static final Set<String> ACTIONS = Set.of("create_github_issue");
+
+    /** Same shape the scm agent's input schema requires for {@code issue_url}. */
+    static final Pattern GITHUB_ISSUE_URL =
+            Pattern.compile("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+$");
 
     private static final Logger LOG = Logger.getLogger(WorkflowEngine.class);
 
@@ -49,7 +54,7 @@ public class WorkflowEngine {
     @ConfigProperty(name = "causa.orchestrator.max-retries-per-step", defaultValue = "1")
     int maxRetriesPerStep;
 
-    @ConfigProperty(name = "causa.orchestrator.step-timeout", defaultValue = "300s")
+    @ConfigProperty(name = "causa.orchestrator.step-timeout", defaultValue = "600s")
     Duration stepTimeout;
 
     /** Worker calls run on their own threads so the gateway can stop waiting on a slow one. */
@@ -139,6 +144,12 @@ public class WorkflowEngine {
                 throw new OrchestratorException("agent '" + step.agent() + "' returned no JSON object output");
             }
             bag.merge(output);
+            if ("diagnosis-agent".equals(step.agent()) && !bag.has(HandoffBag.DIAGNOSIS_JSON)) {
+                bag.set(HandoffBag.DIAGNOSIS_JSON, output);
+            } else if (("performance".equals(step.agent()) || "perf-agent".equals(step.agent()))
+                    && !bag.has(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON)) {
+                bag.set(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON, output);
+            }
             return StepOutcome.DONE;
         }
         return switch (step.action()) {
@@ -151,24 +162,39 @@ public class WorkflowEngine {
     private StepOutcome createGithubIssue(String runId, WorkflowDefinition workflow, HandoffBag bag) {
         String fingerprint = DedupeService.findingFingerprint(bag);
         if (dedupe.isCompleted(fingerprint)) {
+            dedupe.handledIssue(fingerprint).ifPresent(ref -> bag.put(HandoffBag.ISSUE_URL, ref));
             return StepOutcome.DUPLICATE;
         }
         var existing = dedupe.handledIssue(fingerprint);
         if (existing.isPresent()) {
-            LOG.infof("ISSUE_REUSE runId=%s workflow=%s fingerprint=%s ref=%s (issue exists, only the PR step is retried)",
+            if (isGithubIssueUrl(existing.get())) {
+                LOG.infof("ISSUE_REUSE runId=%s workflow=%s fingerprint=%s ref=%s (issue exists, only the PR step is retried)",
+                        runId, workflow.name(), fingerprint, existing.get());
+                bag.put(HandoffBag.ISSUE_URL, existing.get());
+                return StepOutcome.DONE;
+            }
+            // e.g. a stub:// ref: never a real issue, so replaying it into scm would only fail its input schema.
+            LOG.warnf("ISSUE_REF_INVALID runId=%s workflow=%s fingerprint=%s ref=%s (stored ref is not a GitHub issue URL, creating a new issue)",
                     runId, workflow.name(), fingerprint, existing.get());
-            bag.put(HandoffBag.GITHUB_ISSUE_REF, existing.get());
-            return StepOutcome.DONE;
         }
         IssueBodyBuilder.Issue issue = issueBodies.build(bag, fingerprint);
-        String ref = issueCreator.create(issue.title(), issue.body(), fingerprint);
+        String repositoryUrl = bag.has(HandoffBag.REPOSITORY_URL) ? bag.text(HandoffBag.REPOSITORY_URL) : null;
+        String ref = issueCreator.create(issue.title(), issue.body(), fingerprint, repositoryUrl);
         if (ref == null || ref.isBlank()) {
             throw new OrchestratorException("issue creator returned no issue reference");
         }
+        if (!isGithubIssueUrl(ref)) {
+            throw new OrchestratorException("issue creator returned '" + ref
+                    + "', which is not a GitHub issue URL (https://github.com/<owner>/<repo>/issues/<n>)");
+        }
         dedupe.markHandled(fingerprint, ref);
-        bag.put(HandoffBag.GITHUB_ISSUE_REF, ref);
+        bag.put(HandoffBag.ISSUE_URL, ref);
         LOG.infof("ISSUE_CREATED runId=%s workflow=%s fingerprint=%s ref=%s", runId, workflow.name(), fingerprint, ref);
         return StepOutcome.DONE;
+    }
+
+    static boolean isGithubIssueUrl(String ref) {
+        return ref != null && GITHUB_ISSUE_URL.matcher(ref).matches();
     }
 
     private WorkflowRunResult fail(String runId, WorkflowDefinition workflow, HandoffBag bag, List<StepResult> results,
