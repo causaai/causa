@@ -54,7 +54,7 @@
         "pr_url": "https://github.com/shreyabiradar07/quarkus-perf-app/pull/4",
         "status": "SUCCESS",
         "tests_passed": "NA",
-        "change_type": "CONFIG"
+        "change_kind": "CONFIG"
       }
     }
   ]

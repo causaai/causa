@@ -140,7 +140,7 @@ public class AgentBuilder {
         if (v.select() != null) {
             AgentSpec.Select sel = v.select();
             require(sel.by() != null && JSON_POINTER.matcher(sel.by()).matches(), label,
-                    "validation.select.by must be a valid JSON Pointer starting with '/' (e.g. /change_type); "
+                    "validation.select.by must be a valid JSON Pointer starting with '/' (e.g. /change_kind); "
                             + "'~' must be escaped as '~0' or '~1'");
             if (sel.mappings() != null) {
                 for (Map.Entry<String, List<String>> entry : sel.mappings().entrySet()) {

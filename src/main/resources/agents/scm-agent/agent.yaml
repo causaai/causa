@@ -65,7 +65,7 @@ input:
 output:
   schema: schemas/output.schema.json
 
-# Validation selects the code-fix or config-fix ruleset from the agent's output change_type, combined with the
+# Validation selects the code-fix or config-fix ruleset from the agent's output change_kind, combined with the
 # common issue-grounding and safety rules. See rulesets/.
 validation:
   evidence_source: trace
@@ -75,7 +75,7 @@ validation:
     code-fix: rulesets/code-fix.yml
     config-fix: rulesets/config-fix.yml
   select:
-    by: /change_type
+    by: /change_kind
     CODE: [common, code-fix]
     CONFIG: [common, config-fix]
   aggregation: RULE_BASED_PRIORITY

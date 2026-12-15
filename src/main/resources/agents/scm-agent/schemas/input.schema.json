@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ScmAgentInput",
   "type": "object",
-  "required": ["repository_url", "issue_url"],
+  "required": ["repository_url", "issue_url", "change_kind"],
   "additionalProperties": true,
   "properties": {
     "repository_url": {
@@ -14,6 +14,11 @@
       "type": "string",
       "description": "GitHub issue describing the problem / RCA, e.g. https://github.com/owner/repo/issues/1",
       "pattern": "^(https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/issues/[0-9]+|stub://.+)$"
+    },
+    "change_kind": {
+      "type": "string",
+      "enum": ["CODE", "CONFIG"],
+      "description": "Kind of change requested: CODE (fix application source) or CONFIG (change only configuration/manifests). The output change_kind must match it."
     },
     "base_branch": {
       "type": "string",

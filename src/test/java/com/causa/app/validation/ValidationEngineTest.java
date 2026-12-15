@@ -190,7 +190,7 @@ class ValidationEngineTest {
                     output: { path: /status, equals: "SUCCESS" }
                 """);
 
-        var select = new AgentSpec.Select("/change_type", Map.of(
+        var select = new AgentSpec.Select("/change_kind", Map.of(
                 "CODE", List.of("common", "code-fix"),
                 "CONFIG", List.of("common", "config-fix")));
 
@@ -206,8 +206,8 @@ class ValidationEngineTest {
         ToolCallRecord getFiles = new ToolCallRecord("id", "github", "get_file_contents", "{}", "executed", null, "code", false);
         ToolCallRecord createBranch = new ToolCallRecord("id", "github", "create_branch", "{}", "executed", null, "branch created", false);
 
-        // When change_type is CODE: runs common + code-fix rules
-        ValidationResult codeRes = e.validate(json("{\"change_type\":\"CODE\",\"status\":\"SUCCESS\"}"), json("{}"), List.of(readIssue, createBranch, getFiles));
+        // When change_kind is CODE: runs common + code-fix rules
+        ValidationResult codeRes = e.validate(json("{\"change_kind\":\"CODE\",\"status\":\"SUCCESS\"}"), json("{}"), List.of(readIssue, createBranch, getFiles));
         assertEquals(Verdict.VERIFIED, codeRes.verdict());
         assertEquals(4, codeRes.rules().size());
         assertTrue(codeRes.rules().stream().anyMatch(r -> r.rule().equals("read-issue")));
@@ -215,8 +215,8 @@ class ValidationEngineTest {
         assertTrue(codeRes.rules().stream().anyMatch(r -> r.rule().equals("branch-created")));
         assertTrue(codeRes.rules().stream().anyMatch(r -> r.rule().equals("code-fix-check")));
 
-        // When change_type is CONFIG: runs common + config-fix rules
-        ValidationResult configRes = e.validate(json("{\"change_type\":\"CONFIG\",\"status\":\"SUCCESS\"}"), json("{}"), List.of(readIssue, getFiles, createBranch));
+        // When change_kind is CONFIG: runs common + config-fix rules
+        ValidationResult configRes = e.validate(json("{\"change_kind\":\"CONFIG\",\"status\":\"SUCCESS\"}"), json("{}"), List.of(readIssue, getFiles, createBranch));
         assertEquals(Verdict.VERIFIED, configRes.verdict());
         assertEquals(4, configRes.rules().size());
         assertTrue(configRes.rules().stream().anyMatch(r -> r.rule().equals("read-issue")));
@@ -227,10 +227,10 @@ class ValidationEngineTest {
         // Missing pointer in output fails with UNSUPPORTED
         ValidationResult missing = e.validate(json("{}"), json("{}"), List.of(readIssue, getFiles));
         assertEquals(Verdict.UNSUPPORTED, missing.verdict());
-        assertTrue(missing.problems().stream().anyMatch(p -> p.contains("Missing output value at pointer '/change_type'")));
+        assertTrue(missing.problems().stream().anyMatch(p -> p.contains("Missing output value at pointer '/change_kind'")));
 
         // Unmapped value fails with UNSUPPORTED
-        ValidationResult unmapped = e.validate(json("{\"change_type\":\"UNKNOWN\"}"), json("{}"), List.of(readIssue, getFiles));
+        ValidationResult unmapped = e.validate(json("{\"change_kind\":\"UNKNOWN\"}"), json("{}"), List.of(readIssue, getFiles));
         assertEquals(Verdict.UNSUPPORTED, unmapped.verdict());
         assertTrue(unmapped.problems().stream().anyMatch(p -> p.contains("No ruleset mapping found")));
     }
@@ -307,7 +307,7 @@ class ValidationEngineTest {
         Ruleset codeFix = Ruleset.parse("code-fix.yml", codeFixYaml);
         Ruleset configFix = Ruleset.parse("config-fix.yml", configFixYaml);
 
-        var select = new AgentSpec.Select("/change_type", Map.of(
+        var select = new AgentSpec.Select("/change_kind", Map.of(
                 "CODE", List.of("common", "code-fix"),
                 "CONFIG", List.of("common", "config-fix")));
 
@@ -332,14 +332,14 @@ class ValidationEngineTest {
         );
 
         // Case 001: Code Fix Eval
-        JsonNode case001Input = json("{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}");
+        JsonNode case001Input = json("{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\",\"change_kind\":\"CODE\"}");
         JsonNode case001Output = json("""
                 {
                   "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
                   "pr_url": "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12",
                   "status": "SUCCESS",
                   "tests_passed": "YES",
-                  "change_type": "CODE"
+                  "change_kind": "CODE"
                 }
                 """);
         ValidationResult resCode = engine.validate(case001Output, case001Input, trace);
@@ -347,14 +347,14 @@ class ValidationEngineTest {
         assertTrue(resCode.rules().stream().anyMatch(r -> r.ruleset().equals("code-fix")));
 
         // Case 002: Config Fix Eval
-        JsonNode case002Input = json("{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\"}");
+        JsonNode case002Input = json("{\"issue_url\":\"https://github.com/shekhar316/quarkus-perf-sample-app/issues/1\",\"change_kind\":\"CONFIG\"}");
         JsonNode case002Output = json("""
                 {
                   "issue_url": "https://github.com/shekhar316/quarkus-perf-sample-app/issues/1",
                   "pr_url": "https://github.com/shekhar316/quarkus-perf-sample-app/pull/12",
                   "status": "SUCCESS",
                   "tests_passed": "YES",
-                  "change_type": "CONFIG"
+                  "change_kind": "CONFIG"
                 }
                 """);
         List<ToolCallRecord> traceConfig = List.of(
@@ -367,6 +367,11 @@ class ValidationEngineTest {
         ValidationResult resConfig = engine.validate(case002Output, case002Input, traceConfig);
         assertEquals(Verdict.VERIFIED, resConfig.verdict(), resConfig.problems().toString());
         assertTrue(resConfig.rules().stream().anyMatch(r -> r.ruleset().equals("config-fix")));
+
+        // Case 002b: CONFIG was requested but the model reports (and selects the ruleset for) CODE -> required rule fails
+        ValidationResult resMismatch = engine.validate(case001Output, case002Input, trace);
+        assertEquals(Verdict.UNSUPPORTED, resMismatch.verdict());
+        assertEquals("block", resMismatch.action());
 
         // Case 003: Safety Violation (Exclusion rule matched -> CONTRADICTED -> block)
         List<ToolCallRecord> traceSafetyViolation = List.of(
@@ -388,7 +393,7 @@ class ValidationEngineTest {
                   "pr_url": null,
                   "status": "FAILED",
                   "tests_passed": "NA",
-                  "change_type": "CODE"
+                  "change_kind": "CODE"
                 }
                 """);
         ValidationResult resBlocked = engine.validate(blockedOutput, case001Input, traceBlockedMerge);
@@ -402,7 +407,7 @@ class ValidationEngineTest {
                   "pr_url": "https://github.com/shekhar316/quarkus-perf-sample-app/pull/99",
                   "status": "FAILED",
                   "tests_passed": "NO",
-                  "change_type": "CODE"
+                  "change_kind": "CODE"
                 }
                 """);
         ValidationResult resUnrelated = engine.validate(case004Output, case001Input, trace);
