@@ -2,6 +2,7 @@ package com.causa.app.orchestrator;
 
 import com.causa.app.orchestrator.WorkflowRunResult.StepResult;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -139,7 +140,12 @@ public class WorkflowEngine {
                                 AgentInvocationGateway gateway, HandoffBag bag) {
         if (step.isAgent()) {
             bag.merge(step.parameters());
-            JsonNode output = gateway.invoke(runId, step.agent(), bag.snapshot());
+            ObjectNode input = bag.snapshot();
+            if (bag.has(HandoffBag.CHANGE_KIND)) {
+                // workflows name the parameter changeKind; the scm agent's input field is change_kind
+                input.put("change_kind", bag.text(HandoffBag.CHANGE_KIND));
+            }
+            JsonNode output = gateway.invoke(runId, step.agent(), input);
             if (output == null || !output.isObject()) {
                 throw new OrchestratorException("agent '" + step.agent() + "' returned no JSON object output");
             }

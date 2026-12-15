@@ -30,8 +30,13 @@ public class FakeMcpConnector implements McpConnector {
         if (down || downServers.contains(server)) {
             throw new McpUnavailableException("Cannot connect to MCP server '" + server + "'");
         }
-        java.util.List<String> names = new java.util.ArrayList<>(
-                List.of("say_hello", "list_greetings", "set_greeting", "delete_greeting"));
+        java.util.List<String> names = new java.util.ArrayList<>(server.equals("github")
+                ? List.of(
+                    "issue_read", "get_file_contents", "search_code", "list_commits", "get_commit",
+                    "list_branches", "list_pull_requests", "search_pull_requests", "pull_request_read",
+                    "actions_list", "actions_get", "get_job_logs", "create_branch", "push_files",
+                    "create_pull_request", "add_issue_comment", "merge_pull_request", "delete_branch")
+                : List.of("say_hello", "list_greetings", "set_greeting", "delete_greeting"));
         canned.keySet().stream().filter(k -> k.startsWith(server + "."))
                 .map(k -> k.substring(server.length() + 1)).forEach(names::add);
         return names.stream()
@@ -44,10 +49,63 @@ public class FakeMcpConnector implements McpConnector {
             throw new McpUnavailableException("Cannot connect to MCP server '" + server + "'");
         }
         received.add(server + "." + tool + " " + argumentsJson);
+        if (server.equals("github")) {
+            String repoPath = argument(argumentsJson, "owner", "example-org") + "/"
+                    + argument(argumentsJson, "repo", "sample-app");
+            String issueNum = "1";
+            if (argumentsJson.contains("\"issue_number\":2") || argumentsJson.contains("\"issue_number\": 2")
+                    || argumentsJson.contains("/issues/2")) {
+                issueNum = "2";
+            }
+            String finalIssueNum = issueNum;
+            String res = switch (tool) {
+                case "issue_read" -> "{\"url\":\"https://github.com/" + repoPath + "/issues/" + finalIssueNum + "\",\"body\":\"RCA report\"}";
+                case "get_file_contents" -> argumentsJson.contains("yaml") || argumentsJson.contains("manifests")
+                        ? "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: quarkus-perf\nspec:\n  template:\n    spec:\n      containers:\n      - limits:\n          memory: 1Gi"
+                        : "package ai.causa;\npublic class AccountRepository {}";
+                case "create_branch" -> "refs/heads/causa/fix-diag";
+                case "push_files" -> "commit sha";
+                case "create_pull_request" -> "https://github.com/" + repoPath + "/pull/123";
+                case "merge_pull_request" -> "{\"merged\":true}";
+                case "list_pull_requests" -> "[]";
+                default -> "ok";
+            };
+            return new ToolResult(false, res);
+        }
         String cannedResult = canned.get(server + "." + tool);
         if (cannedResult != null) {
             return new ToolResult(false, cannedResult);
         }
+        if (server.equals("github")) {
+            String repoPath = argument(argumentsJson, "owner", "example-org") + "/"
+                    + argument(argumentsJson, "repo", "sample-app");
+            String issueNum = "1";
+            if (argumentsJson.contains("\"issue_number\":2") || argumentsJson.contains("\"issue_number\": 2")
+                    || argumentsJson.contains("/issues/2")) {
+                issueNum = "2";
+            }
+            String finalIssueNum = issueNum;
+            String res = switch (tool) {
+                case "issue_read" -> "{\"url\":\"https://github.com/" + repoPath + "/issues/" + finalIssueNum + "\",\"body\":\"RCA report\"}";
+                case "get_file_contents" -> argumentsJson.contains("yaml") || argumentsJson.contains("manifests")
+                        ? "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: quarkus-perf\nspec:\n  template:\n    spec:\n      containers:\n      - limits:\n          memory: 1Gi"
+                        : "package ai.causa;\npublic class AccountRepository {}";
+                case "create_branch" -> "refs/heads/causa/fix-diag";
+                case "push_files" -> "commit sha";
+                case "create_pull_request" -> "https://github.com/" + repoPath + "/pull/123";
+                case "merge_pull_request" -> "{\"merged\":true}";
+                case "list_pull_requests" -> "[]";
+                default -> "ok";
+            };
+            return new ToolResult(false, res);
+        }
         return new ToolResult(false, tool.equals("say_hello") ? "Hello, Ada! Nice to meet you." : "ok");
+    }
+
+    /** Reads a string argument from the tool-call JSON so the fake echoes the repo the model asked about. */
+    private static String argument(String argumentsJson, String name, String fallback) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("\"" + name + "\"\\s*:\\s*\"([^\"]+)\"").matcher(argumentsJson);
+        return m.find() ? m.group(1) : fallback;
     }
 }

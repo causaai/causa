@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -106,6 +107,14 @@ public class AgentBuilder {
         int maxIter = spec.llm().maxToolIterations() == null ? 5 : spec.llm().maxToolIterations();
 
         ValidationEngine validation = validation(spec, dir, label, known);
+        if (validation != null) {
+            validation.setLlmJudge(prompt -> {
+                dev.langchain4j.model.chat.request.ChatRequest req = dev.langchain4j.model.chat.request.ChatRequest.builder()
+                        .messages(List.of(dev.langchain4j.data.message.UserMessage.from(prompt)))
+                        .build();
+                return model.chat(req).aiMessage().text();
+            });
+        }
 
         return new AgentInstance(spec, model, system + skills, task, inputNode, inputSchema, outputSchema,
                 mcpConnector, servers, new ToolPolicy(allow, deny), maxCalls, maxBytes, maxIter, validation);
@@ -117,17 +126,39 @@ public class AgentBuilder {
         if (v == null || v.rulesets() == null || v.rulesets().isEmpty()) {
             return null;
         }
-        List<Ruleset> rulesets = new ArrayList<>();
-        for (String file : v.rulesets().values()) {
+        Map<String, Ruleset> rulesetMap = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : v.rulesets().entrySet()) {
+            String key = entry.getKey();
+            String file = entry.getValue();
             Ruleset ruleset = Ruleset.parse(file, read(dir, file));
             List<String> undeclared = new ArrayList<>(ruleset.variables());
             undeclared.removeIf(inputProperties::contains);
             require(undeclared.isEmpty(), label, "ruleset " + file + " uses ${input.*} variables not declared in the input schema: "
                     + undeclared);
-            rulesets.add(ruleset);
+            rulesetMap.put(key, ruleset);
         }
-        return ValidationEngine.create(v, rulesets);
+        if (v.select() != null) {
+            AgentSpec.Select sel = v.select();
+            require(sel.by() != null && JSON_POINTER.matcher(sel.by()).matches(), label,
+                    "validation.select.by must be a valid JSON Pointer starting with '/' (e.g. /change_kind); "
+                            + "'~' must be escaped as '~0' or '~1'");
+            require(sel.mappings() != null && !sel.mappings().isEmpty(), label,
+                    "validation.select must define at least one mapping");
+            for (Map.Entry<String, List<String>> entry : sel.mappings().entrySet()) {
+                require(entry.getValue() != null && !entry.getValue().isEmpty(), label,
+                        "validation.select mapping '" + entry.getKey() + "' must select at least one ruleset");
+                for (String ref : entry.getValue()) {
+                    boolean exists = rulesetMap.containsKey(ref)
+                            || rulesetMap.values().stream().anyMatch(r -> r.id().equalsIgnoreCase(ref));
+                    require(exists, label, "validation.select references unknown ruleset '" + ref + "'");
+                }
+            }
+        }
+        return ValidationEngine.create(v, rulesetMap);
     }
+
+    /** RFC 6901 non-empty JSON Pointer: each reference token may only contain '~' as '~0' or '~1'. */
+    private static final java.util.regex.Pattern JSON_POINTER = java.util.regex.Pattern.compile("(?:/(?:[^/~]|~[01])*)+");
 
     private static void require(boolean ok, String label, String message) {
         if (!ok) {

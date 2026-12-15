@@ -1,7 +1,7 @@
 ---
 id: task
 version: 1.3.0
-inputs: [repository_url, issue_url, base_branch, create_pr, retry, ci_max_polls]
+inputs: [repository_url, issue_url, change_kind, base_branch, create_pr, retry, ci_max_polls]
 output_schema: ../schemas/output.schema.json
 ---
 
@@ -11,12 +11,16 @@ Investigate the problem described in the GitHub issue below, fix it, and report 
 # Input
 - Repository: {{repository_url}}
 - Issue: {{issue_url}}
+- change_kind: {{change_kind}}
 - Base branch: {{base_branch}}
 - create_pr: {{create_pr}}
 - retry: {{retry}}
 - ci_max_polls: {{ci_max_polls}}
 
 Derive `owner` and `repo` from the repository URL (drop a trailing `.git`) and the issue number from the issue URL.
+`change_kind` is the kind of change requested. `CONFIG`: change only configuration or manifests (YAML, properties,
+Dockerfile, deployment files) and do not touch application source. `CODE`: fix the application source (config changes
+that belong to the fix are fine). If the requested kind cannot fix the problem, report `FAILED` and make no writes.
 Work through the phases in order. A phase marked STOP ends the run: go straight to the final JSON.
 **Read budget:** at most **25** file/directory reads for P3–P5 (the issue does not count), plus up to 6 for the P8 review.
 
@@ -108,7 +112,10 @@ Only when `tests_passed` is `YES`: `github__add_issue_comment` on the issue, say
 CI checks are passing (link the run).
 
 ## Final answer
-Exactly four fields:
+Exactly five fields:
 ```
-{ "issue_url": "{{issue_url}}", "pr_url": "<PR URL or null>", "status": "SUCCESS|FAILED", "tests_passed": "YES|NO|NA" }
+{ "issue_url": "{{issue_url}}", "pr_url": "<PR URL or null>", "status": "SUCCESS|FAILED", "tests_passed": "YES|NO|NA", "change_kind": "CODE|CONFIG" }
 ```
+`change_kind` reports what the run actually changed: `CODE` when the permanent fix changes application source files,
+and `CONFIG` when it changes only configuration or manifests (YAML, properties, Dockerfile, deployment files). Use
+`CODE` if the run changed both. When no change was made (`FAILED` before any write), echo the requested `change_kind`.
