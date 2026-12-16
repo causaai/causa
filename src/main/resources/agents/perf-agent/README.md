@@ -27,7 +27,7 @@ schemas/                input.schema.json, output.schema.json (Performance Diagn
 evals/case-001/         Eval case for a Quarkus app under-provisioned on CPU and memory
 
 ## Skills
-1. **fetch-kruize-recommendations** — Confirms the experiment exists, gets the Kruize short-term performance recommendation and its usage metrics (plots), and checks that it is under-provisioned and fresh
+1. **fetch-kruize-recommendations** — Confirms the experiment exists, gets the Kruize recommendation (whatever term and model it carries) and its usage metrics (plots), and checks that it is under-provisioned and fresh
 2. **collect-pod-logs** — Gets the pod status (OOMKilled, restarts) and filters pod logs for performance symptoms
 3. **generate-diagnosis** — Correlates the Kruize recommendation and log evidence into the Performance Diagnosis JSON
 
@@ -37,7 +37,7 @@ evals/case-001/         Eval case for a Quarkus app under-provisioned on CPU and
 | `kruize`     | `listAllExperiments`, `getPerformanceOptimizedRecommendations`, `listAllRecommendations` |
 | `kubernetes` | `pods_list_in_namespace`, `pods_get`, `pods_log`                                         |
 
-The agent uses the Kruize `performance` model and the `short_term` term only.
+The agent does not assume a Kruize term or model: it uses whichever `recommendation_terms.<term>.recommendation_engines.<model>` an under-provisioned container carries.
 
 Server URLs are set in `src/main/resources/mcp.json` (`KRUIZE_MCP_URL`, `KUBERNETES_MCP_URL`).
 
@@ -45,7 +45,7 @@ Server URLs are set in `src/main/resources/mcp.json` (`KRUIZE_MCP_URL`, `KUBERNE
 - `kruize.getCostOptimizedRecommendations` and `kruize.getIdleWorkloads` are not allowed: the cost engine can recommend lowering resources and idle workloads are the opposite of under-provisioning.
 - `listAllExperiments` confirms the experiment exists. `listAllRecommendations` is a fallback that returns every container's data and may be truncated at `max_result_bytes`, so the skill avoids it unless the targeted call finds nothing.
 - Kruize reports CPU in cores and memory in bytes; the agent converts them to `250m` / `256Mi` in the diagnosis.
-- Usage metrics (CPU and memory min/median/max) come from the `plots` in the Kruize short-term recommendation. Kruize box plots are a preview feature and off by default, so the diagnosis leaves `evidence.kruize_metrics` out when they are missing.
+- Usage metrics (CPU and memory min/median/max) come from the `plots` of the chosen Kruize recommendation term. Kruize box plots are a preview feature and off by default, so the diagnosis leaves `evidence.kruize_metrics` out when they are missing.
 - Under-provisioning is read from Kruize notification codes (323006, 323008, 324005, 324007). At least one under-provisioned code is enough. Over-provisioned codes (323007, 323009, 324006, 324008) do not fail validation, but a negative change in the diagnosis' `delta_summary` makes the ruleset return CONTRADICTED.
 - The validation engine cannot check the 24h freshness window or "recommended >= current". The skills apply both checks.
 - The trigger is `manual`: the Orchestration Agent calls perf-agent periodically, so this agent has no scheduler of its own.

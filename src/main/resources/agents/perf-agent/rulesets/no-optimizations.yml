@@ -2,7 +2,7 @@
 # "nothing to do" answer. Remove it, together with the validation.select block in agent.yaml, when that is fixed.
 #
 # Why it is needed now:
-#  - under-provisioning.yml has required rules that assume a diagnosis (a Kruize short_term recommendation in the
+#  - under-provisioning.yml has required rules that assume a diagnosis (a Kruize recommendation in the
 #    tool-call trace and issue_category in the output). An answer with optimizations_found=false has neither, so
 #    those rules fail, the verdict becomes UNSUPPORTED and the gate (on_unsupported: block) rejects the output.
 #    DEMO_2 would then end as FAILED instead of NO_ACTION, which is the normal result of most polls.

@@ -128,7 +128,7 @@
         },
         "kruize_metrics": {
           "type": "object",
-          "description": "Usage metrics from the Kruize short-term plots. Leave out when Kruize returned no plots.",
+          "description": "Usage metrics from the Kruize plots of the chosen term. Leave out when Kruize returned no plots.",
           "additionalProperties": false,
           "properties": {
             "datapoints": {

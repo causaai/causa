@@ -36,8 +36,8 @@ rules:
   - id: recommendation-exists
     kind: required
     weight: 3
-    description: Kruize returned a short-term performance recommendation with a config for the container
-    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"short_term\"\\s*:\\s*\\{\\s*\"duration_in_hours\"\\s*:\\s*[^,]+,\\s*(\"monitoring_start_time\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*)?\"recommendation_engines\"\\s*:\\s*\\{\\s*\"performance\"" }
+    description: Kruize returned a recommendation (any term, any model) with a config for the container
+    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"recommendation_engines\"[\\s\\S]*?\"config\"\\s*:\\s*\\{" }
 
   - id: under-provisioned-scope
     kind: required
