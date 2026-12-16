@@ -4,8 +4,8 @@
 # (${GITHUB_TOKEN}). This file holds no secrets.
 apiVersion: causa/v1
 id: scm-agent
-version: 1.3.0
-description: Treats a GitHub issue / RCA as a lead, verifies the real cause in the code, commits permanent and temporary fixes (with explanatory comments) on a diag-named branch, opens a PR, checks CI and reports back.
+version: 1.4.0
+description: Treats a GitHub issue / RCA as a lead, verifies the real cause in the code, commits permanent and temporary fixes (with explanatory comments) on a diag-named branch, opens a PR, checks CI and reports back. Issues titled "performance config" / "configuration optimization" run in CONFIG mode instead - only deployment resource values are changed (no code, no CI check), or the issue gets a comment when no deployment file exists.
 
 capabilities: [scm-fix, pull-request]
 trigger: { type: manual }

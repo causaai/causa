@@ -152,8 +152,7 @@ public class WorkflowEngine {
             bag.merge(output);
             if ("diagnosis-agent".equals(step.agent()) && !bag.has(HandoffBag.DIAGNOSIS_JSON)) {
                 bag.set(HandoffBag.DIAGNOSIS_JSON, output);
-            } else if (("performance".equals(step.agent()) || "perf-agent".equals(step.agent()))
-                    && !bag.has(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON)) {
+            } else if ("performance-agent".equals(step.agent()) && !bag.has(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON)) {
                 bag.set(HandoffBag.PERFORMANCE_DIAGNOSIS_JSON, output);
             }
             return StepOutcome.DONE;

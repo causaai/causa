@@ -3,7 +3,27 @@
 Turns a GitHub issue (typically a Causa RCA containing a `diag_…` id) into a code fix and a pull request, using only
 the GitHub MCP server: no shell and no clone. Claude reads the repo through MCP, and the conversation is the working memory.
 
-## Flow (one run)
+## CONFIG mode (performance configuration issues)
+If the issue title contains "performance config" or "configuration optimization" (the orchestrator titles these
+`[Causa] Configuration optimization: <workload>`), the agent skips the code investigation and only changes deployment
+configuration:
+1. Read the suggested values from the issue (`recommended_action.patch_values`) and the target workload/container.
+2. `retry=0`: an open PR for the issue already exists → comment on the issue, `SUCCESS` with that `pr_url`. An
+   unfinished branch (no PR) is resumed instead of duplicated. `retry=1`: these checks are skipped; a new branch
+   (`-r2`, `-r3`, …) and a new PR are always created.
+3. Find every deployment file (manifests, overlays, Helm values, compose, scripts) for the target; no source code is read.
+4. **No deployment file found → comment on the issue, no branch/PR, `FAILED`.**
+5. Staleness check: each matching file's current values must equal the issue's `current_config` (or already equal the
+   suggested value). Otherwise (`retry=0`) the issue gets a comment asking for a fresh diagnosis and the run ends
+   `FAILED`, no writes. With `retry=1` the PR is raised anyway and the overwritten values are listed under "Warnings".
+   Change comments use the file's own comment syntax; JSON files get none (the change is in the commit message and PR).
+6. Only the mentioned `resources` requests/limits CPU/ jvm args and envs, memory fields may change (allowlist; nothing else, whatever the issue says).
+   The values are validated first (format, request <= limit, JVM flag/env allowlist); on failure the issue
+   gets a comment and the run ends `FAILED` with no writes.
+7. Otherwise: branch `causa/fix-<diag_id>`, one commit changing only those values
+   in all matching files, open the PR. No CI/workflow check and no issue comment: `tests_passed: "NA"`.
+
+## Flow (one run, CODE mode)
 | Phase | What | Writes |
 |---|---|---|
 | P1 | Read the issue, extract `diag_id`, root cause, suggested fixes; non-actionable issue → `FAILED` | none |
