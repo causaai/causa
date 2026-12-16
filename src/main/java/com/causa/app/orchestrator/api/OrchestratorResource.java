@@ -56,18 +56,20 @@ public class OrchestratorResource {
         }
     }
 
-    /** DEMO_2 needs repository_url for issue creation / scm; use the bobathon default when the body omits it. */
+    /**
+     * DEMO_2 always uses the server-configured repository URL for issue/PR writes.
+     * Caller-supplied {@code repository_url} is ignored so an unauthenticated POST cannot
+     * redirect the configured GitHub token at an arbitrary repo.
+     */
     private JsonNode seedDemo2RepositoryUrl(JsonNode input) {
-        if (demo2RepositoryUrl == null || demo2RepositoryUrl.isBlank()) {
-            return input;
-        }
         ObjectNode bag = input != null && input.isObject()
                 ? ((ObjectNode) input).deepCopy()
                 : JSON.createObjectNode();
-        JsonNode existing = bag.get(HandoffBag.REPOSITORY_URL);
-        if (existing == null || existing.isNull() || (existing.isTextual() && existing.asText().isBlank())) {
-            bag.put(HandoffBag.REPOSITORY_URL, demo2RepositoryUrl.strip());
+        if (demo2RepositoryUrl == null || demo2RepositoryUrl.isBlank()) {
+            bag.remove(HandoffBag.REPOSITORY_URL);
+            return bag;
         }
+        bag.put(HandoffBag.REPOSITORY_URL, demo2RepositoryUrl.strip());
         return bag;
     }
 
