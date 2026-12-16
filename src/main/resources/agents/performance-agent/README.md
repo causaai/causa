@@ -6,7 +6,7 @@ The agent id is `performance` (the id DEMO_2 calls); the folder is `agents/perf-
 
 ## Modes
 - **Targeted**: `recommendation_trigger` has `cluster`, `namespace`, `workload_name`, `container_name`. Looks at that container only.
-- **Targeted by name**: `target_workload` is set (from the orchestrator's `causa.orchestrator.demo2.target-workloads`; a workload name, `namespace/workload`, or a full experiment name). Only matching experiments are considered.
+- **Targeted by name**: `target_workload` is set (from the orchestrator's `causa.orchestrator.performance-agent.target-workloads`; a workload name, `namespace/workload`, or a full experiment name). Only matching experiments are considered.
 - **Scan**: both are empty (a poll with no workloads configured). The agent reads all Kruize recommendations (`listAllRecommendations`) and takes the first one that is under-provisioned.
 
 A container qualifies when at least one under-provisioned code (323006, 323008, 324005, 324007) is present. Mixed cases (e.g. CPU under, memory over) count: over-provisioned resources stay at their current value and only the under-provisioned ones are raised.
