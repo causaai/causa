@@ -215,9 +215,10 @@ Configuration (`application.properties`):
 causa.orchestrator.max-agent-invokes-per-run=5
 causa.orchestrator.max-retries-per-step=1
 causa.orchestrator.step-timeout=300s
-causa.orchestrator.demo2.enabled=false          # poller is off unless enabled
-causa.orchestrator.demo2.poll-interval=10m
-causa.orchestrator.demo2.target-workloads=      # optional list; empty = the performance agent decides
+causa.orchestrator.performance-agent.enabled=false          # poller is off unless enabled
+causa.orchestrator.performance-agent.initial-delay=1m
+causa.orchestrator.performance-agent.poll-interval=10m
+causa.orchestrator.performance-agent.target-workloads=      # optional list; empty = the performance agent decides
 ```
 
 ---
