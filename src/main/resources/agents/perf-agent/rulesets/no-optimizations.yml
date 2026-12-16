@@ -1,0 +1,26 @@
+# TEMPORARY WORKAROUND: this ruleset exists only until the validation engine can skip validation for a
+# "nothing to do" answer. Remove it, together with the validation.select block in agent.yaml, when that is fixed.
+#
+# Why it is needed now:
+#  - under-provisioning.yml has required rules that assume a diagnosis (a Kruize recommendation in the
+#    tool-call trace and issue_category in the output). An answer with optimizations_found=false has neither, so
+#    those rules fail, the verdict becomes UNSUPPORTED and the gate (on_unsupported: block) rejects the output.
+#    DEMO_2 would then end as FAILED instead of NO_ACTION, which is the normal result of most polls.
+#  - The engine has no conditional rules ("only when optimizations_found is true"), and a select value with no
+#    mapping is also UNSUPPORTED (ValidationEngine.validate), so every value of /optimizations_found needs a ruleset.
+#
+# What it does: nothing beyond the output schema. It only confirms the agent did not claim a diagnosis while
+# reporting that nothing was found.
+id: no-optimizations
+description: The agent reports that there is nothing to diagnose, without a diagnosis.
+rules:
+  - id: no-optimizations-flag
+    kind: required
+    weight: 1
+    description: optimizations_found is false
+    output: { path: /optimizations_found, equals: "false" }
+
+  - id: no-diagnosis-claimed
+    kind: exclusion
+    description: a diagnosis_id must not be present when nothing was found
+    output: { path: /diagnosis_id, regex: "." }

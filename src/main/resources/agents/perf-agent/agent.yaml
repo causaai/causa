@@ -1,8 +1,11 @@
 # Performance Agent: reads Kruize recommendations for under-provisioned containers and emits a Performance Diagnosis JSON.
+# Two modes: with a target (input.target_workload or input.recommendation_trigger) it looks at that workload only;
+# with none (the orchestrator poll with no target-workloads configured) it scans all Kruize recommendations.
+# LIMITATION (for now): a scan returns only ONE under-provisioned recommendation per run, which is used to raise one PR.
 # Rule: no secret values in this file, only references (${secret:NAME}, ${env:NAME}).
 # This agent is strictly read-only. It does NOT create GitHub issues; the Orchestration Agent does that.
 apiVersion: causa/v1
-id: perf-agent
+id: performance                       # the id DEMO_2 calls (orchestrator/workflows/DEMO_2.yaml); the folder is still agents/perf-agent
 version: 1.0.0
 description: "Monitors Kruize recommendations for under-provisioned containers and generates a Performance Diagnosis JSON."
 
@@ -40,7 +43,8 @@ mcp:
   deny_tools: ["*delete*", "*exec*", "*apply*", "*create*", "*update*", "*patch*"]
 
 permissions: { network: [], filesystem: none, write: false }
-limits: { timeout: 180s, max_tool_calls: 25, max_result_bytes: 50000, max_tokens: 20000 }
+# max_result_bytes is larger than before because scan mode reads kruize.listAllRecommendations (every container).
+limits: { timeout: 180s, max_tool_calls: 25, max_result_bytes: 100000, max_tokens: 20000 }
 
 input:
   schema: schemas/input.schema.json
@@ -52,6 +56,16 @@ validation:
   evidence_source: trace
   rulesets:
     UNDER_PROVISIONING: rulesets/under-provisioning.yml
+    NO_OPTIMIZATIONS: rulesets/no-optimizations.yml
+  # TEMPORARY WORKAROUND: remove this select block and rulesets/no-optimizations.yml once the validation engine can
+  # skip validation for a "nothing to do" answer. Until then the under-provisioning rules (which need a diagnosis
+  # and a Kruize recommendation in the trace) would fail on optimizations_found=false, the gate would block it and
+  # DEMO_2 would end FAILED instead of NO_ACTION. See the header of rulesets/no-optimizations.yml.
+  # optimizations_found=true gets the full grounding rules; false (nothing found) only the no-op ruleset.
+  select:
+    by: /optimizations_found
+    "true": [UNDER_PROVISIONING]
+    "false": [NO_OPTIMIZATIONS]
   aggregation: RULE_BASED_PRIORITY
   thresholds: { supported: 0.7, partial: 0.4 }
   gate: { on_unsupported: block, on_partial: draft, on_inconclusive: draft }

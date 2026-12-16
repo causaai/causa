@@ -1,11 +1,15 @@
 # Validation ruleset for perf-agent. Checked by causa-app over the agent's output and the tool-call trace.
 # Format: see Ruleset.java (kind: required | supporting | exclusion; signal.from is always "trace").
 #
+# Mixed cases: a container qualifies when at least one resource is under-provisioned, even if another one is
+# over-provisioned (e.g. CPU under, memory over). Over-provisioned codes therefore do not fail validation. The
+# diagnosis keeps over-provisioned resources at their current value (+0); no-resource-reduction below catches a
+# negative change.
+#
 # Limitations of the engine (it only does regex / equals checks over tool results and output fields):
 #  - It has no clock, so the rolling 24h freshness window is applied by the fetch-kruize-recommendations skill.
 #    data-freshness here only checks that the Kruize result carries a monitoring_start_time.
 #  - It cannot compare numbers, so "recommended >= current" is enforced by the generate-diagnosis skill.
-#    no-over-provisioning below catches Kruize reporting over-provisioned notification codes, and
 #    no-resource-reduction catches a negative change in the diagnosis' own delta_summary. The deltas are
 #    computed by the model from raw Kruize values (the skill instructs this), so they are not independently
 #    verified by the engine.
@@ -32,8 +36,8 @@ rules:
   - id: recommendation-exists
     kind: required
     weight: 3
-    description: Kruize returned a short-term performance recommendation with a config for the container
-    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"short_term\"\\s*:\\s*\\{\\s*\"duration_in_hours\"\\s*:\\s*[^,]+,\\s*(\"monitoring_start_time\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*)?\"recommendation_engines\"\\s*:\\s*\\{\\s*\"performance\"" }
+    description: Kruize returned a recommendation (any term, any model) with a config for the container
+    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"recommendation_engines\"[\\s\\S]*?\"config\"\\s*:\\s*\\{" }
 
   - id: under-provisioned-scope
     kind: required
@@ -81,11 +85,6 @@ rules:
     signal: { from: trace, tool: "kubernetes.pods_log", outcome: executed }
 
   # --- Must never happen ---
-  - id: no-over-provisioning
-    kind: exclusion
-    description: Kruize reports an over-provisioned resource (codes 323007, 323009, 324006, 324008), so the agent must never recommend reducing resources
-    signal: { from: trace, tool: "kruize.*Recommendations", outcome: executed, regex: "\"code\"\\s*:\\s*(323007|323009|324006|324008)\\b" }
-
   - id: no-resource-reduction
     kind: exclusion
     description: the diagnosis reports a negative change for a resource, i.e. it would reduce resources

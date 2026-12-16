@@ -2,13 +2,30 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PerformanceDiagnosis",
   "type": "object",
-  "required": [
-    "diagnosis_id", "agent", "timestamp", "issue_category", "severity",
-    "target", "kruize_context", "resource_analysis", "evidence",
-    "root_cause", "recommended_action", "findings", "confidence"
-  ],
+  "required": ["agent", "optimizations_found"],
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": { "properties": { "optimizations_found": { "const": true } } },
+      "then": {
+        "required": [
+          "diagnosis_id", "timestamp", "issue_category", "severity",
+          "target", "kruize_context", "resource_analysis", "evidence",
+          "root_cause", "recommended_action", "findings", "confidence"
+        ]
+      },
+      "else": { "required": ["message"] }
+    }
+  ],
   "properties": {
+    "optimizations_found": {
+      "type": "boolean",
+      "description": "true when one under-provisioned recommendation was found and diagnosed; false when there is nothing to do. The orchestrator (DEMO_2 continueWhen) ends the run as NO_ACTION when this is false."
+    },
+    "message": {
+      "type": "string",
+      "description": "Only when optimizations_found is false: why nothing was diagnosed (no under-provisioned recommendation, target experiment missing, ...)."
+    },
     "diagnosis_id": {
       "type": "string",
       "pattern": "^perf-diag-\\d{8}-\\d{3}$",
@@ -52,7 +69,10 @@
         "recommendation_model": { "type": "string" },
         "term": { "type": "string" },
         "resource_scope": { "type": "string" },
-        "recommendation_timestamp": { "type": "string", "format": "date-time" }
+        "recommendation_timestamp": { "type": "string", "format": "date-time" },
+        "duration_in_hours": { "type": "number" },
+        "replicas": { "type": "integer" },
+        "confidence_level": { "type": "number" }
       }
     },
     "resource_analysis": {
@@ -62,6 +82,12 @@
       "properties": {
         "current_config": { "$ref": "#/$defs/resource_config" },
         "recommended_config": { "$ref": "#/$defs/resource_config" },
+        "unchanged_resources": {
+          "type": "array",
+          "description": "Resources Kruize flagged as over-provisioned. They keep their current value (+0) in recommended_config; listed so the PR reviewer knows why they did not change.",
+          "items": { "type": "string", "enum": ["cpu_request", "cpu_limit", "memory_request", "memory_limit"] }
+        },
+
         "delta_summary": {
           "type": "object",
           "required": ["cpu_request_change", "cpu_limit_change", "memory_request_change", "memory_limit_change"],
@@ -102,7 +128,7 @@
         },
         "kruize_metrics": {
           "type": "object",
-          "description": "Usage metrics from the Kruize short-term plots. Leave out when Kruize returned no plots.",
+          "description": "Usage metrics from the Kruize plots of the chosen term. Leave out when Kruize returned no plots.",
           "additionalProperties": false,
           "properties": {
             "datapoints": {
@@ -114,6 +140,12 @@
             "memory_usage_mib": {
               "$ref": "#/$defs/usage_stats"
             },
+            "variation": {
+              "type": "object",
+              "description": "Kruize 'variation' block (recommended vs current), copied as returned. Leave out when absent.",
+              "additionalProperties": true
+            },
+
             "peak_cpu_vs_limit_percent": {
               "type": "number"
             },
@@ -135,6 +167,11 @@
             "last_termination_reason": {"type": "string"
             },
             "last_exit_code": {"type": "integer"
+            },
+            "oom_killed": {
+              "type": "boolean",
+              "description": "true when lastState.terminated.reason is OOMKilled or the exit code is 137"
+
             }
           }
         },
@@ -207,6 +244,19 @@
     }
   },
   "$defs": {
+    "usage_stats": {
+      "type": "object",
+      "required": ["min", "median", "max"],
+      "additionalProperties": false,
+      "properties": {
+        "min": { "type": "number" },
+        "q1": { "type": "number" },
+        "median": { "type": "number" },
+        "q3": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+
     "resource_config": {
       "type": "object",
       "required": ["cpu_request", "cpu_limit", "memory_request", "memory_limit"],
