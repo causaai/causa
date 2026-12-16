@@ -8,12 +8,12 @@ steps:
     onSuccess: next
     onFailure: abort
   - action: create_github_issue
-    requires: [performance_diagnosis_json]
+    requires: [performance_diagnosis_json, repository_url]
     onSuccess: next
     onFailure: abort
   - agent: scm-agent
     operation: run
-    requires: [issue_url, performance_diagnosis_json]
+    requires: [issue_url, performance_diagnosis_json, repository_url]
     parameters:
       changeKind: CONFIG
     onSuccess: complete

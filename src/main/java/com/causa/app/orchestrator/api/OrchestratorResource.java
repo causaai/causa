@@ -1,11 +1,14 @@
 package com.causa.app.orchestrator.api;
 
+import com.causa.app.orchestrator.HandoffBag;
 import com.causa.app.orchestrator.OrchestratorException;
 import com.causa.app.orchestrator.RunStatus;
 import com.causa.app.orchestrator.WorkflowOrchestrator;
 import com.causa.app.orchestrator.WorkflowRunResult;
 import com.causa.app.spec.SpecException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -16,6 +19,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.List;
 import java.util.Map;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Manual trigger for the demo workflows. The body is the initial handoff, for example
@@ -26,8 +30,13 @@ import java.util.Map;
 @Produces(MediaType.APPLICATION_JSON)
 public class OrchestratorResource {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     @Inject
     WorkflowOrchestrator orchestrator;
+
+    @ConfigProperty(name = "causa.orchestrator.performance-agent.repository-url")
+    String demo2RepositoryUrl;
 
     @POST
     @Path("/{n}")
@@ -37,13 +46,29 @@ public class OrchestratorResource {
             return error(404, "No such demo '" + n + "' (expected 1 or 2)");
         }
         try {
-            WorkflowRunResult result = orchestrator.run("DEMO_" + n, input);
+            JsonNode seeded = "2".equals(n) ? seedDemo2RepositoryUrl(input) : input;
+            WorkflowRunResult result = orchestrator.run("DEMO_" + n, seeded);
             return Response.status(result.status() == RunStatus.FAILED ? 502 : 200).entity(result).build();
         } catch (OrchestratorException e) {
             return error(400, e.getMessage());
         } catch (SpecException e) {
             return error(500, e.getMessage());
         }
+    }
+
+    /** DEMO_2 needs repository_url for issue creation / scm; use the bobathon default when the body omits it. */
+    private JsonNode seedDemo2RepositoryUrl(JsonNode input) {
+        if (demo2RepositoryUrl == null || demo2RepositoryUrl.isBlank()) {
+            return input;
+        }
+        ObjectNode bag = input != null && input.isObject()
+                ? ((ObjectNode) input).deepCopy()
+                : JSON.createObjectNode();
+        JsonNode existing = bag.get(HandoffBag.REPOSITORY_URL);
+        if (existing == null || existing.isNull() || (existing.isTextual() && existing.asText().isBlank())) {
+            bag.put(HandoffBag.REPOSITORY_URL, demo2RepositoryUrl.strip());
+        }
+        return bag;
     }
 
     private static Response error(int status, String message) {
