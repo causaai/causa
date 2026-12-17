@@ -146,6 +146,7 @@ Each worker's `input.schema.json` must therefore accept the handoff fields (`cor
 | `correlationId` | Orchestrator (generated if the caller sends none) | all steps |
 | `target_workload` | caller / poller (optional for DEMO_2) | workers, issue title |
 | `alert_fingerprint` | caller (DEMO_1) | run-level dedupe |
+| `repository_url` | DEMO_1: alert labels; DEMO_2: server config only (`causa.orchestrator.performance-agent.repository-url`; caller body ignored) | `create_github_issue`, scm |
 | `diagnosis_json` | diagnosis | issue step, scm (DEMO_1) |
 | `performance_diagnosis_json` | performance | issue step, scm (DEMO_2) |
 | `optimizations_found` | performance | `continueWhen` in DEMO_2 |
@@ -219,6 +220,7 @@ causa.orchestrator.performance-agent.enabled=false          # poller is off unle
 causa.orchestrator.performance-agent.initial-delay=1m
 causa.orchestrator.performance-agent.poll-interval=10m
 causa.orchestrator.performance-agent.target-workloads=      # optional list; empty = the performance agent decides
+causa.orchestrator.performance-agent.repository-url=https://github.com/shekhar316/quarkus-perf-sample-app  # bobathon default; server-side only
 ```
 
 ---

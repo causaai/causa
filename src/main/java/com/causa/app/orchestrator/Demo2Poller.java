@@ -34,6 +34,9 @@ public class Demo2Poller {
     @ConfigProperty(name = "causa.orchestrator.performance-agent.target-workloads")
     Optional<List<String>> targetWorkloads;
 
+    @ConfigProperty(name = "causa.orchestrator.performance-agent.repository-url")
+    String repositoryUrl;
+
     @Scheduled(every = "{causa.orchestrator.performance-agent.poll-interval}",
             delayed = "{causa.orchestrator.performance-agent.initial-delay:1m}",
             concurrentExecution = Scheduled.ConcurrentExecution.SKIP,
@@ -56,6 +59,9 @@ public class Demo2Poller {
             ObjectNode input = JSON.createObjectNode();
             if (workload != null) {
                 input.put(HandoffBag.TARGET_WORKLOAD, workload);
+            }
+            if (repositoryUrl != null && !repositoryUrl.isBlank()) {
+                input.put(HandoffBag.REPOSITORY_URL, repositoryUrl.strip());
             }
             orchestrator.run("SCHEDULE", input);
         } catch (RuntimeException e) {
