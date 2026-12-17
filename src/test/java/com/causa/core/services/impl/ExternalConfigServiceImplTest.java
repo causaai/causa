@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -126,6 +127,26 @@ class ExternalConfigServiceImplTest {
     @Nested
     @DisplayName("getByPlatformAndName()")
     class GetByPlatformAndNameTests {
+
+        @Test
+        @DisplayName("SLACK read never returns a token stored before the field was removed")
+        void slackReadDropsLegacyToken() {
+            ExternalConfig stored = ExternalConfig.builder()
+                .id("ext_cnf_test")
+                .category(PlatformCategory.INTEGRATION)
+                .platform("SLACK")
+                .name("slack-alerts")
+                .url("https://hooks.slack.com/...")
+                .isActive(true)
+                .authConfig(new AuthConfig("WEBHOOK", null, null, "encrypted-legacy", null, null, null, null))
+                .build();
+            when(repository.findByPlatformAndName("SLACK", "slack-alerts")).thenReturn(Optional.of(stored));
+
+            ExternalConfig result = service.getByPlatformAndName("SLACK", "slack-alerts");
+
+            assertThat(result.getAuthConfig().token()).isNull();
+            assertThat(result.getUrl()).isEqualTo("https://hooks.slack.com/...");
+        }
 
         @Test
         @DisplayName("returns masked config from repository when found")
@@ -252,6 +273,22 @@ class ExternalConfigServiceImplTest {
             assertThat(result.getAuthConfig()).isNotNull();
             assertThat(result.getAuthConfig().token()).isNull();
             assertThat(result.getUrl()).isEqualTo("https://hooks.slack.com/...");
+        }
+
+        @Test
+        @DisplayName("SLACK discards a legacy auth_config token so it is never persisted")
+        void slackDiscardsLegacyToken() {
+            AuthConfig legacy = new AuthConfig("WEBHOOK", null, null, "xoxb-legacy", null, null, null, null);
+            ExternalConfigRequest req = buildRequest("slack-alerts", "https://hooks.slack.com/...", legacy);
+            req.setAdditionalConfig(Map.of("channel", "#alerts"));
+            when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            service.upsert(PlatformCategory.INTEGRATION, "SLACK", req);
+
+            ArgumentCaptor<ExternalConfig> saved = ArgumentCaptor.forClass(ExternalConfig.class);
+            verify(repository).save(saved.capture());
+            assertThat(saved.getValue().getAuthConfig().token()).isNull();
+            assertThat(saved.getValue().getAuthConfig().authType()).isNull();
         }
 
         @Test
