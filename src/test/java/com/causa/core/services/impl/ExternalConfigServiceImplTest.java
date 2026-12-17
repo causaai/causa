@@ -276,6 +276,21 @@ class ExternalConfigServiceImplTest {
         }
 
         @Test
+        @DisplayName("SLACK upsert without auth_config passes the real validator and saves")
+        void slackWithoutAuthConfig_passesRealValidator() {
+            ExternalConfigServiceImpl realValidatorService =
+                new ExternalConfigServiceImpl(repository, cache, new ConfigRequestValidator());
+            ExternalConfigRequest req = buildRequest("slack-alerts", "https://hooks.slack.com/...", null);
+            req.setAdditionalConfig(Map.of("channel", "#alerts"));
+            when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            ExternalConfig result = realValidatorService.upsert(PlatformCategory.INTEGRATION, "SLACK", req);
+
+            assertThat(result.getAuthConfig()).isNotNull();
+            assertThat(result.getAuthConfig().token()).isNull();
+        }
+
+        @Test
         @DisplayName("SLACK discards a legacy auth_config token so it is never persisted")
         void slackDiscardsLegacyToken() {
             AuthConfig legacy = new AuthConfig("WEBHOOK", null, null, "xoxb-legacy", null, null, null, null);
