@@ -69,7 +69,12 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
         String platformKey = platform.toUpperCase();
         validator.validateExternal(platformKey, request);
 
-        AuthConfig encrypted = encryptSensitiveFields(platformKey, request.getAuthConfig());
+        // Platforms such as SLACK authenticate via URL only and send no auth_config;
+        // ExternalConfig and the auth_config column require a non-null value, so store an empty one.
+        AuthConfig auth = request.getAuthConfig() != null
+            ? request.getAuthConfig()
+            : new AuthConfig(null, null, null, null, null, null, null, null);
+        AuthConfig encrypted = encryptSensitiveFields(platformKey, auth);
 
         ExternalConfig toSave = ExternalConfig.builder()
             .id("NEW")                  // repository replaces this with a generated ID on insert
