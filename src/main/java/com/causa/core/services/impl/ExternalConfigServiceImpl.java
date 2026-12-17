@@ -35,8 +35,8 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
     private static final CausaLogger log = CausaLogger.getLogger(ExternalConfigServiceImpl.class);
 
     /** Platforms that authenticate through {@code url} alone and store no credentials. */
-    private static final Set<String> URL_ONLY_PLATFORMS = Set.of("SLACK");
-    private static final AuthConfig EMPTY_AUTH = new AuthConfig(null, null, null, null, null, null, null, null);
+    private static final Set<String> WEBHOOK_PLATFORMS = Set.of("SLACK");
+    private static final AuthConfig WEBHOOK_AUTH = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
 
     private final ExternalConfigRepository repository;
     private final ExternalConfigCache cache;
@@ -73,12 +73,10 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
         String platformKey = platform.toUpperCase();
         validator.validateExternal(platformKey, request);
 
-        // URL-only platforms (SLACK) have no credentials: discard any auth_config a client sends so a
-        // legacy bot token is never persisted in plaintext. ExternalConfig and the auth_config column
-        // require a non-null value, so a missing auth_config is stored as an empty one.
-        AuthConfig auth = URL_ONLY_PLATFORMS.contains(platformKey) || request.getAuthConfig() == null
-            ? EMPTY_AUTH
-            : request.getAuthConfig();
+        // Webhook platforms (SLACK) authenticate through the URL and hold no credentials: always store
+        // authType WEBHOOK and discard anything else a client sends, so a legacy bot token is never
+        // persisted in plaintext. This also satisfies the non-null auth_config requirement.
+        AuthConfig auth = WEBHOOK_PLATFORMS.contains(platformKey) ? WEBHOOK_AUTH : request.getAuthConfig();
         AuthConfig encrypted = encryptSensitiveFields(platformKey, auth);
 
         ExternalConfig toSave = ExternalConfig.builder()
@@ -153,9 +151,9 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
 
     private ExternalConfig maskSensitiveFields(ExternalConfig config) {
         if (config.getAuthConfig() == null) return config;
-        if (URL_ONLY_PLATFORMS.contains(config.getPlatform())) {
+        if (WEBHOOK_PLATFORMS.contains(config.getPlatform())) {
             // Rows saved before the Slack bot token was removed may still hold an encrypted token.
-            return withAuthConfig(config, EMPTY_AUTH);
+            return withAuthConfig(config, WEBHOOK_AUTH);
         }
         Set<String> sensitive = ConfigConstants.SENSITIVE_AUTH_FIELDS
             .getOrDefault(config.getPlatform(), Set.of());
