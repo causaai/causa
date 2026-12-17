@@ -34,6 +34,10 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
 
     private static final CausaLogger log = CausaLogger.getLogger(ExternalConfigServiceImpl.class);
 
+    /** Platforms that authenticate through {@code url} alone and store no credentials. */
+    private static final Set<String> WEBHOOK_PLATFORMS = Set.of("SLACK");
+    private static final AuthConfig WEBHOOK_AUTH = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
+
     private final ExternalConfigRepository repository;
     private final ExternalConfigCache cache;
     private final ConfigRequestValidator validator;
@@ -69,7 +73,11 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
         String platformKey = platform.toUpperCase();
         validator.validateExternal(platformKey, request);
 
-        AuthConfig encrypted = encryptSensitiveFields(platformKey, request.getAuthConfig());
+        // Webhook platforms (SLACK) authenticate through the URL and hold no credentials: always store
+        // authType WEBHOOK and discard anything else a client sends, so a legacy bot token is never
+        // persisted in plaintext. This also satisfies the non-null auth_config requirement.
+        AuthConfig auth = WEBHOOK_PLATFORMS.contains(platformKey) ? WEBHOOK_AUTH : request.getAuthConfig();
+        AuthConfig encrypted = encryptSensitiveFields(platformKey, auth);
 
         ExternalConfig toSave = ExternalConfig.builder()
             .id("NEW")                  // repository replaces this with a generated ID on insert
@@ -143,11 +151,18 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
 
     private ExternalConfig maskSensitiveFields(ExternalConfig config) {
         if (config.getAuthConfig() == null) return config;
+        if (WEBHOOK_PLATFORMS.contains(config.getPlatform())) {
+            // Rows saved before the Slack bot token was removed may still hold an encrypted token.
+            return withAuthConfig(config, WEBHOOK_AUTH);
+        }
         Set<String> sensitive = ConfigConstants.SENSITIVE_AUTH_FIELDS
             .getOrDefault(config.getPlatform(), Set.of());
         if (sensitive.isEmpty()) return config;
 
-        AuthConfig masked = maskAuth(sensitive, config.getAuthConfig());
+        return withAuthConfig(config, maskAuth(sensitive, config.getAuthConfig()));
+    }
+
+    private static ExternalConfig withAuthConfig(ExternalConfig config, AuthConfig authConfig) {
         return ExternalConfig.builder()
             .id(config.getId())
             .category(config.getCategory())
@@ -155,7 +170,7 @@ public class ExternalConfigServiceImpl implements ExternalConfigService {
             .name(config.getName())
             .url(config.getUrl())
             .isActive(config.isActive())
-            .authConfig(masked)
+            .authConfig(authConfig)
             .additionalConfig(config.getAdditionalConfig())
             .createdAt(config.getCreatedAt())
             .updatedAt(config.getUpdatedAt())

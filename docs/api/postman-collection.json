@@ -288,7 +288,7 @@
             "header": [{"key": "Content-Type", "value": "application/json"}],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"my-slack\",\n  \"url\": \"https://hooks.slack.com/services/XXX/YYY/ZZZ\",\n  \"is_active\": true,\n  \"auth_config\": {\n    \"authType\": \"WEBHOOK\",\n    \"token\": \"my-token\"\n  },\n  \"additional_config\": {\n    \"channel\": \"#alerts\"\n  }\n}"
+              "raw": "{\n  \"name\": \"my-slack\",\n  \"url\": \"https://hooks.slack.com/services/XXX/YYY/ZZZ\",\n  \"is_active\": true,\n  \"additional_config\": {\n    \"channel\": \"#alerts\"\n  }\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/v1/configs/integrations/SLACK",

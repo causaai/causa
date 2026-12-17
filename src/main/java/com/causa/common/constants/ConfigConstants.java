@@ -252,7 +252,7 @@ public final class ConfigConstants {
         entry("SA_JSON_KEY",    Set.of("credentialsJson")),
         entry("CUSTOM_HEADERS", Set.of("headers")),
         // Integrations
-        entry("SLACK",        Set.of("token")),
+        // Slack uses only the incoming-webhook URL — it has no sensitive auth field.
         entry("JIRA",         Set.of("token", "password")),
         entry("GITHUB",       Set.of("token"))
     );
