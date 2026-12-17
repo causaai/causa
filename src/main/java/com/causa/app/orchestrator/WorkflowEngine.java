@@ -3,6 +3,7 @@ package com.causa.app.orchestrator;
 import com.causa.app.orchestrator.WorkflowRunResult.StepResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -57,6 +58,19 @@ public class WorkflowEngine {
 
     @ConfigProperty(name = "causa.orchestrator.step-timeout", defaultValue = "600s")
     Duration stepTimeout;
+
+    /** Value of the scm agent's {@code retry} input: 0 = reuse an existing PR/branch, 1 = always raise a new PR. */
+    @ConfigProperty(name = "causa.orchestrator.scm-agent.retry", defaultValue = "0")
+    int scmAgentRetry;
+
+    /** The scm agent's input schema only accepts 0 or 1; anything else falls back to 0 so runs are not aborted. */
+    @PostConstruct
+    void normalizeScmAgentRetry() {
+        if (scmAgentRetry != 0 && scmAgentRetry != 1) {
+            LOG.warnf("SCM_RETRY_INVALID causa.orchestrator.scm-agent.retry=%d is not 0 or 1, using 0", scmAgentRetry);
+            scmAgentRetry = 0;
+        }
+    }
 
     /** Worker calls run on their own threads so the gateway can stop waiting on a slow one. */
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -144,6 +158,9 @@ public class WorkflowEngine {
             if (bag.has(HandoffBag.CHANGE_KIND)) {
                 // workflows name the parameter changeKind; the scm agent's input field is change_kind
                 input.put("change_kind", bag.text(HandoffBag.CHANGE_KIND));
+            }
+            if ("scm-agent".equals(step.agent())) {
+                input.put("retry", scmAgentRetry);
             }
             JsonNode output = gateway.invoke(runId, step.agent(), input);
             if (output == null || !output.isObject()) {
