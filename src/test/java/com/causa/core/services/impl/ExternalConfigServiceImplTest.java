@@ -241,6 +241,20 @@ class ExternalConfigServiceImplTest {
         }
 
         @Test
+        @DisplayName("SLACK without auth_config saves with an empty AuthConfig instead of failing")
+        void slackWithoutAuthConfig_savesEmptyAuthConfig() {
+            ExternalConfigRequest req = buildRequest("slack-alerts", "https://hooks.slack.com/...", null);
+            req.setAdditionalConfig(Map.of("channel", "#alerts"));
+            when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            ExternalConfig result = service.upsert(PlatformCategory.INTEGRATION, "SLACK", req);
+
+            assertThat(result.getAuthConfig()).isNotNull();
+            assertThat(result.getAuthConfig().token()).isNull();
+            assertThat(result.getUrl()).isEqualTo("https://hooks.slack.com/...");
+        }
+
+        @Test
         @DisplayName("non-sensitive fields (name, url, isActive) pass through without masking")
         void nonSensitiveFieldsPassThrough() {
             AuthConfig auth = new AuthConfig("WEBHOOK", null, null, "token", null, null, null, null);
