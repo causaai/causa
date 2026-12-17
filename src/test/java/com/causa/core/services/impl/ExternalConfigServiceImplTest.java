@@ -144,6 +144,7 @@ class ExternalConfigServiceImplTest {
 
             ExternalConfig result = service.getByPlatformAndName("SLACK", "slack-alerts");
 
+            assertThat(result.getAuthConfig().authType()).isEqualTo("WEBHOOK");
             assertThat(result.getAuthConfig().token()).isNull();
             assertThat(result.getUrl()).isEqualTo("https://hooks.slack.com/...");
         }
@@ -262,8 +263,8 @@ class ExternalConfigServiceImplTest {
         }
 
         @Test
-        @DisplayName("SLACK without auth_config saves with an empty AuthConfig instead of failing")
-        void slackWithoutAuthConfig_savesEmptyAuthConfig() {
+        @DisplayName("SLACK without auth_config saves with authType WEBHOOK and no token instead of failing")
+        void slackWithoutAuthConfig_savesWebhookAuthConfig() {
             ExternalConfigRequest req = buildRequest("slack-alerts", "https://hooks.slack.com/...", null);
             req.setAdditionalConfig(Map.of("channel", "#alerts"));
             when(repository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -271,6 +272,7 @@ class ExternalConfigServiceImplTest {
             ExternalConfig result = service.upsert(PlatformCategory.INTEGRATION, "SLACK", req);
 
             assertThat(result.getAuthConfig()).isNotNull();
+            assertThat(result.getAuthConfig().authType()).isEqualTo("WEBHOOK");
             assertThat(result.getAuthConfig().token()).isNull();
             assertThat(result.getUrl()).isEqualTo("https://hooks.slack.com/...");
         }
@@ -287,6 +289,7 @@ class ExternalConfigServiceImplTest {
             ExternalConfig result = realValidatorService.upsert(PlatformCategory.INTEGRATION, "SLACK", req);
 
             assertThat(result.getAuthConfig()).isNotNull();
+            assertThat(result.getAuthConfig().authType()).isEqualTo("WEBHOOK");
             assertThat(result.getAuthConfig().token()).isNull();
         }
 
@@ -303,7 +306,7 @@ class ExternalConfigServiceImplTest {
             ArgumentCaptor<ExternalConfig> saved = ArgumentCaptor.forClass(ExternalConfig.class);
             verify(repository).save(saved.capture());
             assertThat(saved.getValue().getAuthConfig().token()).isNull();
-            assertThat(saved.getValue().getAuthConfig().authType()).isNull();
+            assertThat(saved.getValue().getAuthConfig().authType()).isEqualTo("WEBHOOK");
         }
 
         @Test

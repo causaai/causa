@@ -63,8 +63,7 @@ curl http://localhost:8080/api/v1/configs
       "url": "<SLACK_WEBHOOK_URL>",
       "is_active": true,
       "auth_config": {
-        "authType": "WEBHOOK",
-        "token": "********"
+        "authType": "WEBHOOK"
       },
       "additional_config": {
         "channel": "#alerts"
@@ -377,7 +376,7 @@ Stored in `external_configs` with `category = INTEGRATION`. Same `UNIQUE(platfor
 **Supported platforms:** `SLACK`, `JIRA`, `GITHUB`
 
 **Sensitive fields masked in responses:**
-- `SLACK`: _(none — authenticates via the incoming-webhook URL)_
+- `SLACK`: _(none — `auth_config.authType` is always `WEBHOOK`; it authenticates via the incoming-webhook URL and any submitted `token` is discarded)_
 - `JIRA`: `token`, `password`
 - `GITHUB`: `token`
 
