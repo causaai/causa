@@ -10,6 +10,7 @@ import org.jboss.logging.Logger;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -40,6 +41,7 @@ public class DatadogNotifier implements Notifier {
     static final int MAX_MESSAGE = 4000;
     static final int MAX_AGGREGATION_KEY = 100;
     static final int MAX_LINK = 2048;
+    static final int MAX_TAG = 200;
 
     private static final String ELLIPSIS = "...";
 
@@ -95,7 +97,7 @@ public class DatadogNotifier implements Notifier {
         } catch (Exception e) {
             throw new NotificationException("invalid_site");
         }
-        if (host == null || !host.toLowerCase().startsWith(API_HOST_PREFIX)
+        if (host == null || !host.toLowerCase(Locale.ROOT).startsWith(API_HOST_PREFIX)
                 || host.length() == API_HOST_PREFIX.length()) {
             throw new NotificationException("invalid_site");
         }
@@ -118,11 +120,18 @@ public class DatadogNotifier implements Notifier {
         }
     }
 
-    private static String buildBody(NotificationPayload p) {
+    private static String buildBody(NotificationPayload original) {
         try {
+            // A link Datadog would reject is left out of the links and also out of the message text.
+            NotificationPayload p = original.link() != null && original.link().length() > MAX_LINK
+                    ? new NotificationPayload(original.diagnosticId(), original.title(), original.summary(),
+                            original.severity(), original.workload(), original.podName(), original.namespace(),
+                            original.validationResult(), null)
+                    : original;
+
             Map<String, Object> inner = new LinkedHashMap<>();
-            inner.put("status", "CRITICAL".equals(p.severity()) ? "error" : "warn");
-            if (p.link() != null && p.link().length() <= MAX_LINK) {
+            inner.put("status", "CRITICAL".equalsIgnoreCase(p.severity()) ? "error" : "warn");
+            if (p.link() != null) {
                 inner.put("links", List.of(Map.of(
                         "category", "resource",
                         "title", "Open in Causa",
@@ -137,10 +146,10 @@ public class DatadogNotifier implements Notifier {
             attributes.put("integration_id", "custom-events");
             attributes.put("tags", List.of(
                     "source:causa",
-                    "diagnostic_id:" + p.diagnosticId(),
-                    "severity:" + p.severity(),
-                    "workload:" + p.workload(),
-                    "namespace:" + p.namespace()));
+                    cut("diagnostic_id:" + p.diagnosticId(), MAX_TAG),
+                    cut("severity:" + p.severity(), MAX_TAG),
+                    cut("workload:" + p.workload(), MAX_TAG),
+                    cut("namespace:" + p.namespace(), MAX_TAG)));
             attributes.put("attributes", inner);
 
             Map<String, Object> data = new LinkedHashMap<>();
