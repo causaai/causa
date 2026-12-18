@@ -274,6 +274,21 @@ class DatadogNotifierTest {
         }
 
         @ParameterizedTest
+        @ValueSource(strings = {"critical", "Critical"})
+        @DisplayName("status is error for CRITICAL in any letter case")
+        void criticalAnyCaseIsError(String severity) throws Exception {
+            JsonNode inner = sentBody(payload(severity, null)).path("data").path("attributes").path("attributes");
+            assertThat(inner.path("status").asText()).isEqualTo("error");
+        }
+
+        @Test
+        @DisplayName("a payload built from a real critical alert has status error")
+        void realCriticalAlertIsError() throws Exception {
+            JsonNode inner = sentBody(payload()).path("data").path("attributes").path("attributes");
+            assertThat(inner.path("status").asText()).isEqualTo("error");
+        }
+
+        @ParameterizedTest
         @ValueSource(strings = {"WARNING", "INFO", "-"})
         @DisplayName("status is warn for anything else")
         void otherIsWarn(String severity) throws Exception {
@@ -301,22 +316,38 @@ class DatadogNotifierTest {
         }
 
         @Test
-        @DisplayName("a link longer than 2048 characters is left out")
+        @DisplayName("a link longer than 2048 characters is left out of the links and of the message")
         void tooLongLinkOmitted() throws Exception {
             String longLink = "https://ui.example.test/" + "a".repeat(DatadogNotifier.MAX_LINK);
-            JsonNode inner = sentBody(payload("CRITICAL", longLink)).path("data").path("attributes").path("attributes");
-            assertThat(inner.has("links")).isFalse();
+            JsonNode attrs = sentBody(payload("CRITICAL", longLink)).path("data").path("attributes");
+
+            assertThat(attrs.path("attributes").has("links")).isFalse();
+            assertThat(attrs.path("message").asText()).doesNotContain(longLink).doesNotContain("Open in Causa");
         }
 
         @Test
         @DisplayName("aggregation key is cut at 100 characters")
         void aggregationKeyLimit() throws Exception {
-            NotificationPayload longId = new NotificationPayload("d".repeat(300), "t", "s", "CRITICAL", "w", "p", "n",
-                    "v", null);
+            String id = "0123456789".repeat(30);
+            NotificationPayload longId = new NotificationPayload(id, "t", "s", "CRITICAL", "w", "p", "n", "v", null);
 
             JsonNode attrs = sentBody(longId).path("data").path("attributes");
 
-            assertThat(attrs.path("aggregation_key").asText()).hasSize(DatadogNotifier.MAX_AGGREGATION_KEY).endsWith("...");
+            assertThat(attrs.path("aggregation_key").asText())
+                    .isEqualTo(("causa-" + id).substring(0, DatadogNotifier.MAX_AGGREGATION_KEY - 3) + "...");
+        }
+
+        @Test
+        @DisplayName("each tag is cut at 200 characters")
+        void tagLimit() throws Exception {
+            NotificationPayload longWorkload = new NotificationPayload("diag_abc", "t", "s", "CRITICAL",
+                    "w".repeat(300), "p", "n", "v", null);
+
+            JsonNode tags = sentBody(longWorkload).path("data").path("attributes").path("tags");
+
+            assertThat(tags).hasSize(5);
+            tags.forEach(tag -> assertThat(tag.asText().length()).isLessThanOrEqualTo(DatadogNotifier.MAX_TAG));
+            assertThat(tags.get(3).asText()).startsWith("workload:www").endsWith("...");
         }
     }
 
