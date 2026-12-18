@@ -259,6 +259,81 @@ class DiagnosticDetailResponseTest {
         }
 
         @Test
+        @DisplayName("Should return the persisted validation score as rca_confidence_score")
+        void shouldReturnValidationScoreWhenPersisted() {
+            Diagnostic d = Diagnostic.builder()
+                    .diagnosticId("d1")
+                    .alertId("a1")
+                    .status(DiagnosticStatus.COMPLETED)
+                    .generatedAt(Instant.now())
+                    .confidenceScore(0.62f)  // validation score, differs from the RCA's 0.95
+                    .rca(rcaWithScore(0.95))
+                    .build();
+
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
+
+            assertEquals(0.62, response.diagnosis().rcaConfidenceScore());
+        }
+
+        @Test
+        @DisplayName("Should fall back to the RCA-generated score when no score is persisted")
+        void shouldFallBackToRcaScoreWhenNoPersistedScore() {
+            Diagnostic d = Diagnostic.builder()
+                    .diagnosticId("d1")
+                    .alertId("a1")
+                    .status(DiagnosticStatus.COMPLETED)
+                    .generatedAt(Instant.now())
+                    .rca(rcaWithScore(0.95))
+                    .build();
+
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
+
+            assertEquals(0.95, response.diagnosis().rcaConfidenceScore());
+        }
+
+        @Test
+        @DisplayName("Should return null score when neither a persisted nor an RCA score exists")
+        void shouldReturnNullScoreWhenNoneAvailable() {
+            RootCauseAnalysis rca = new RootCauseAnalysis(
+                    "Title", null, null, null, null, null, null, null, null, null, null);
+            Diagnostic d = Diagnostic.builder()
+                    .diagnosticId("d1")
+                    .alertId("a1")
+                    .status(DiagnosticStatus.COMPLETED)
+                    .generatedAt(Instant.now())
+                    .rca(rca)
+                    .build();
+
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
+
+            assertNull(response.diagnosis().rcaConfidenceScore());
+        }
+
+        @Test
+        @DisplayName("Should keep the summary text from the RCA when the validation score is used")
+        void shouldKeepSummaryTextWhenValidationScoreUsed() {
+            Diagnostic d = Diagnostic.builder()
+                    .diagnosticId("d1")
+                    .alertId("a1")
+                    .status(DiagnosticStatus.COMPLETED)
+                    .generatedAt(Instant.now())
+                    .confidenceScore(0.5f)
+                    .rca(rcaWithScore(0.95))
+                    .build();
+
+            DiagnosticDetailResponse response = DiagnosticDetailResponse.from(d, null, "cluster", List.of());
+
+            assertEquals("summary", response.diagnosis().confidenceSummaryText());
+        }
+
+        private RootCauseAnalysis rcaWithScore(double score) {
+            return new RootCauseAnalysis(
+                    "Title", null, null, null, null, null, null, null, null,
+                    new RootCauseAnalysis.ConfidenceSummary(score, "summary"),
+                    null);
+        }
+
+        @Test
         @DisplayName("Should map recommendations from RCA")
         void shouldMapRecommendationsFromRca() {
             RootCauseAnalysis rca = new RootCauseAnalysis(
@@ -344,6 +419,47 @@ class DiagnosticDetailResponseTest {
             assertNull(diagnosisWithEvidence(null).validationEvidences());
             assertNull(diagnosisWithEvidence("  ").validationEvidences());
             assertNull(diagnosisWithEvidence("{not json").validationEvidences());
+        }
+
+        @Test
+        @DisplayName("re-attaches unranked PATH B evidence items after ranked items and omits deduplicated rankable items")
+        void shouldReattachUnrankedEvidenceAfterRanked() {
+            String stored = """
+                [
+                  {"id": "ev-1", "statement": "Statement 1", "rawSnippet": "snippet 1"},
+                  {"id": "ev-2", "statement": "Statement 2", "rawSnippet": "snippet 2"},
+                  {"id": "ev-dup", "statement": "Duplicate Statement", "rawSnippet": "snippet dup"},
+                  {"id": "ev-3-unranked", "rawSnippet": "snippet 3 unranked"}
+                ]""";
+
+            // ev-2 and ev-1 are ranked; ev-dup was dropped by ranker as duplicate; ev-3-unranked has no statement
+            String validationData = """
+                {"rankedEvidenceIds": ["ev-2", "ev-1"]}""";
+
+            RootCauseAnalysis rca = new RootCauseAnalysis(
+                    "Container OOM killed", null, null, null,
+                    RootCauseAnalysis.AnomalyType.OOM_KILLED, null, null, null, null,
+                    new RootCauseAnalysis.ConfidenceSummary(0.9, "summary"), null);
+
+            Diagnostic d = Diagnostic.builder()
+                    .diagnosticId("d1")
+                    .alertId("a1")
+                    .status(DiagnosticStatus.COMPLETED)
+                    .generatedAt(Instant.parse("2025-06-01T12:00:00Z"))
+                    .rca(rca)
+                    .allEvidence(stored)
+                    .validationData(validationData)
+                    .build();
+
+            List<DiagnosticDetailResponse.Evidence> evidences =
+                DiagnosticDetailResponse.from(d, null, "cluster", List.of()).diagnosis().validationEvidences();
+
+            assertNotNull(evidences);
+            // ev-2 (ranked), ev-1 (ranked), ev-3-unranked (unranked re-attached) -> ev-dup omitted
+            assertEquals(3, evidences.size());
+            assertEquals("Statement 2", evidences.get(0).supportingEvidence());
+            assertEquals("Statement 1", evidences.get(1).supportingEvidence());
+            assertEquals("snippet 3 unranked", evidences.get(2).supportingEvidence());
         }
 
         private DiagnosticDetailResponse.DiagnosisInfo diagnosisWithEvidence(String allEvidence) {
