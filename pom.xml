@@ -18,6 +18,7 @@
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
         <langchain4j.version>1.25.0</langchain4j.version>
         <langchain4j-vertex-anthropic.version>1.25.0-beta35</langchain4j-vertex-anthropic.version>
+        <quarkus-langchain4j.version>1.15.1</quarkus-langchain4j.version>
         <hibernate.version>7.3.6.Final</hibernate.version>
         <protobuf.version>4.33.6</protobuf.version>
     </properties>
@@ -123,11 +124,11 @@
             <artifactId>jackson-dataformat-yaml</artifactId>
         </dependency>
 
-        <!-- LangChain4J Skills - DISABLED (not used in this deployment) -->
+        <!-- LangChain4J Skills (Quarkiverse Extension) -->
         <dependency>
             <groupId>io.quarkiverse.langchain4j</groupId>
             <artifactId>quarkus-langchain4j-skills</artifactId>
-            <version>1.11.0</version>
+            <version>${quarkus-langchain4j.version}</version>
         </dependency>
 
         <!-- LangChain4J Core -->
