@@ -54,6 +54,10 @@ Generate Root Cause Analysis (RCA) for Kubernetes pod issues using LLM-based ana
 │   LangChainPromptSender (implements PromptSender)               │
 │        ↓                                                        │
 │   Vertex AI Anthropic / Direct Anthropic / Bob Shell / Ollama  │
+│                                                                 │
+│   NotificationService (dispatches completed diagnoses)          │
+│        ├─→ SlackNotifier (Slack Block Kit via Incoming Webhook) │
+│        └─→ DatadogNotifier (Datadog v2 Events API)              │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -109,6 +113,20 @@ Generate Root Cause Analysis (RCA) for Kubernetes pod issues using LLM-based ana
     ├─ rcaConfidence
     ├─ solutionConfidence
     └─ solutions with probabilities
+    ↓
+11. Validation & Persistence
+    ├─→ EvidenceHarvester collects post-analysis telemetry
+    ├─→ RcaValidator evaluates findings against assertions
+    └─→ Diagnostic saved to database with status COMPLETED
+    ↓
+12. Notification Dispatch (notifyIfReady)
+    ├─→ Verify diagnostic is COMPLETED and validation results are present
+    ├─→ UiLinkBuilder derives deep link via UI_BASE_URL: {base}/active-issues/{id}
+    ├─→ Build immutable NotificationPayload (title, summary, severity, workload, pod, namespace, link)
+    └─→ NotificationService submits async tasks to ManagedExecutor:
+        ├─→ SlackNotifier: posts Block Kit message (header, location context, summary, link, ID)
+        └─→ DatadogNotifier: translates site URL to events intake endpoint, decrypts API key,
+            and POSTs Datadog v2 Event with source, severity, tags, aggregation key, and resource link
 ```
 
 ---
@@ -138,6 +156,10 @@ causa:
   # Direct Anthropic Configuration (if provider = anthropic)
   anthropic:
     api-key: "${ANTHROPIC_API_KEY}"
+
+  # UI Address (for deep links in Slack & Datadog notifications)
+  ui:
+    base-url: "${CAUSA_UI_BASE_URL:}"
 ```
 
 ### YAML Template Structure

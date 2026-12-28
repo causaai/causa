@@ -127,15 +127,16 @@ Settings are present in [`application.yml`](../../src/main/resources/application
 
 ---
 
-## Cluster identity
+## Cluster identity and UI
 
 | Tunable | Config API key | Env var | Default | Description |
 |---|---|---|---|---|
 | Cluster name | `CLUSTER_NAME` | `CAUSA_CLUSTER_NAME` | `default` | Human-readable label included in Diagnostics API responses |
 | Target type | _(env-only)_ | `CAUSA_CLUSTER_TARGET_TYPE` | `cluster` | Platform selector — controls which MCP servers are called |
+| UI Base URL | `UI_BASE_URL` | `CAUSA_UI_BASE_URL` | _(empty)_ | Public address of the Causa UI, used to construct deep links (`/active-issues/{diagnosticId}`) in Slack and Datadog notifications |
 
 `CAUSA_CLUSTER_TARGET_TYPE` cannot be changed via the Config API. It must be set in the
-ConfigMap before pod startup. Cluster name can be changed via config API. See [config-api-doc](../api/configs-api.md)
+ConfigMap before pod startup. `CLUSTER_NAME` and `UI_BASE_URL` can be updated dynamically at runtime via the Config API (`PUT /api/v1/configs/generic`).
 
 ---
 
