@@ -202,5 +202,5 @@ Project Link: [https://github.com/causaai/causa](https://github.com/causaai/caus
 [java-url]: https://adoptium.net/
 [postgres-shield]: https://img.shields.io/badge/PostgreSQL-pgvector-336791?style=for-the-badge&logo=postgresql&logoColor=white
 [postgres-url]: https://github.com/pgvector/pgvector
-[lc4j-shield]: https://img.shields.io/badge/LangChain4J-1.15.1-00897B?style=for-the-badge
+[lc4j-shield]: https://img.shields.io/badge/LangChain4J-1.25.0-00897B?style=for-the-badge
 [lc4j-url]: https://docs.langchain4j.dev/
