@@ -213,7 +213,7 @@ class LlmConfigServiceImplTest {
 
             service.upsert("ANTHROPIC", req);
 
-            verify(validator).validateLlm("API_KEY", req);
+            verify(validator).validateLlm(LlmProvider.ANTHROPIC, "API_KEY", req);
             verify(repository).save(any(LlmConfig.class));
             verify(cache).refresh();
         }
@@ -289,6 +289,27 @@ class LlmConfigServiceImplTest {
             when(repository.save(any())).thenReturn(domainConfig(LlmProvider.ANTHROPIC, false));
 
             assertThatNoException().isThrownBy(() -> service.upsert("anthropic", req));
+        }
+
+        @Test
+        @DisplayName("normalises blank url to null when saving optional-url provider")
+        void normalisesBlankUrlToNull() {
+            LlmConfigRequest req = buildRequest("BOB", false);
+            req.setUrl("   ");
+            LlmConfig savedBob = LlmConfig.builder()
+                .id("llm_cnf_bob")
+                .provider(LlmProvider.BOB)
+                .url(null)
+                .models(List.of("bob"))
+                .isActive(false)
+                .authConfig(new AuthConfig("API_KEY", "ENCRYPTED_KEY", null, null, null, null, null, null))
+                .build();
+            when(repository.save(argThat(cfg -> cfg.getUrl() == null))).thenReturn(savedBob);
+
+            LlmConfig result = service.upsert("BOB", req);
+
+            assertThat(result.getUrl()).isNull();
+            verify(validator).validateLlm(LlmProvider.BOB, "API_KEY", req);
         }
     }
 
