@@ -39,8 +39,8 @@ public class LlmConfigEntity extends BaseEntity {
     @Column(nullable = false, length = 64)
     private LlmProvider provider;
 
-    /** LLM API endpoint URL. NOT NULL. */
-    @Column(nullable = false, columnDefinition = "TEXT")
+    /** LLM API endpoint URL. Nullable for providers without an endpoint URL (e.g. BOB, VERTEX_AI). */
+    @Column(columnDefinition = "TEXT")
     private String url;
 
     /** Available model identifiers for this provider (e.g. {@code {gpt-4o, gpt-4o-mini}}). NOT NULL. */

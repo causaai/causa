@@ -2,6 +2,7 @@ package com.causa.api.validators;
 
 import com.causa.api.dto.request.ExternalConfigRequest;
 import com.causa.api.dto.request.LlmConfigRequest;
+import com.causa.common.constants.ConfigConstants.LlmProvider;
 import com.causa.common.exceptions.ConfigException;
 import com.causa.core.domain.AuthConfig;
 import org.junit.jupiter.api.BeforeEach;
@@ -243,9 +244,17 @@ class ConfigRequestValidatorTest {
     class LlmAuthTypeGuardTests {
 
         @Test
+        @DisplayName("throws VALIDATION_ERROR for null provider")
+        void throws_forNullProvider() {
+            assertThatThrownBy(() -> validator.validateLlm(null, "API_KEY", new LlmConfigRequest()))
+                .isInstanceOf(ConfigException.class)
+                .satisfies(e -> assertThat(((ConfigException) e).getErrorType()).isEqualTo("VALIDATION_ERROR"));
+        }
+
+        @Test
         @DisplayName("throws VALIDATION_ERROR for null authType")
         void throws_forNullAuthType() {
-            assertThatThrownBy(() -> validator.validateLlm(null, new LlmConfigRequest()))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, null, new LlmConfigRequest()))
                 .isInstanceOf(ConfigException.class)
                 .satisfies(e -> assertThat(((ConfigException) e).getErrorType()).isEqualTo("VALIDATION_ERROR"));
         }
@@ -253,7 +262,7 @@ class ConfigRequestValidatorTest {
         @Test
         @DisplayName("throws UNKNOWN_AUTH_TYPE for unregistered authType")
         void throws_forUnknownAuthType() {
-            assertThatThrownBy(() -> validator.validateLlm("OAUTH", new LlmConfigRequest()))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "OAUTH", new LlmConfigRequest()))
                 .isInstanceOf(ConfigException.class)
                 .satisfies(e -> assertThat(((ConfigException) e).getErrorType()).isEqualTo("UNKNOWN_AUTH_TYPE"));
         }
@@ -261,7 +270,7 @@ class ConfigRequestValidatorTest {
         @Test
         @DisplayName("throws VALIDATION_ERROR when request is null")
         void throws_forNullRequest() {
-            assertThatThrownBy(() -> validator.validateLlm("API_KEY", null))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "API_KEY", null))
                 .isInstanceOf(ConfigException.class)
                 .satisfies(e -> assertThat(((ConfigException) e).getErrorType()).isEqualTo("VALIDATION_ERROR"));
         }
@@ -275,23 +284,32 @@ class ConfigRequestValidatorTest {
         @DisplayName("passes for valid API_KEY request")
         void passes_validApiKey() {
             LlmConfigRequest req = llmRequest("https://api.anthropic.com", List.of("claude-3"), apiKeyAuth("sk-ant-..."));
-            assertThatNoException().isThrownBy(() -> validator.validateLlm("API_KEY", req));
+            assertThatNoException().isThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "API_KEY", req));
         }
 
         @Test
-        @DisplayName("throws when url is missing")
+        @DisplayName("throws when url is missing for ANTHROPIC")
         void throws_missingUrl() {
             LlmConfigRequest req = llmRequest(null, List.of("claude-3"), apiKeyAuth("sk-ant-..."));
-            assertThatThrownBy(() -> validator.validateLlm("API_KEY", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "API_KEY", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("url");
+        }
+
+        @Test
+        @DisplayName("passes when url is null or blank for BOB")
+        void passes_optionalUrlForBob() {
+            LlmConfigRequest nullUrl = llmRequest(null, List.of("bob"), apiKeyAuth("bob-key"));
+            LlmConfigRequest blankUrl = llmRequest("   ", List.of("bob"), apiKeyAuth("bob-key"));
+            assertThatNoException().isThrownBy(() -> validator.validateLlm(LlmProvider.BOB, "API_KEY", nullUrl));
+            assertThatNoException().isThrownBy(() -> validator.validateLlm(LlmProvider.BOB, "API_KEY", blankUrl));
         }
 
         @Test
         @DisplayName("throws when models list is empty")
         void throws_emptyModels() {
             LlmConfigRequest req = llmRequest("https://api.anthropic.com", List.of(), apiKeyAuth("sk-ant-..."));
-            assertThatThrownBy(() -> validator.validateLlm("API_KEY", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "API_KEY", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("models");
         }
@@ -300,7 +318,7 @@ class ConfigRequestValidatorTest {
         @DisplayName("throws when models list is null")
         void throws_nullModels() {
             LlmConfigRequest req = llmRequest("https://api.anthropic.com", null, apiKeyAuth("sk-ant-..."));
-            assertThatThrownBy(() -> validator.validateLlm("API_KEY", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "API_KEY", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("models");
         }
@@ -309,7 +327,7 @@ class ConfigRequestValidatorTest {
         @DisplayName("throws when apiKey is blank")
         void throws_blankApiKey() {
             LlmConfigRequest req = llmRequest("https://api.anthropic.com", List.of("claude-3"), apiKeyAuth("  "));
-            assertThatThrownBy(() -> validator.validateLlm("API_KEY", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "API_KEY", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("apiKey");
         }
@@ -318,7 +336,7 @@ class ConfigRequestValidatorTest {
         @DisplayName("throws when auth_config is null")
         void throws_nullAuthConfig() {
             LlmConfigRequest req = llmRequest("https://api.anthropic.com", List.of("claude-3"), null);
-            assertThatThrownBy(() -> validator.validateLlm("API_KEY", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "API_KEY", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("auth_config");
         }
@@ -336,7 +354,16 @@ class ConfigRequestValidatorTest {
                 List.of("claude-3"),
                 saJsonKeyAuth("eyJhbGciOiJSUzI1NiJ9...")
             );
-            assertThatNoException().isThrownBy(() -> validator.validateLlm("SA_JSON_KEY", req));
+            assertThatNoException().isThrownBy(() -> validator.validateLlm(LlmProvider.VERTEX_AI, "SA_JSON_KEY", req));
+        }
+
+        @Test
+        @DisplayName("passes when url is null or blank for VERTEX_AI")
+        void passes_optionalUrlForVertexAi() {
+            LlmConfigRequest nullUrl = llmRequest(null, List.of("claude-3"), saJsonKeyAuth("eyJhbGciOiJSUzI1NiJ9..."));
+            LlmConfigRequest blankUrl = llmRequest("  ", List.of("claude-3"), saJsonKeyAuth("eyJhbGciOiJSUzI1NiJ9..."));
+            assertThatNoException().isThrownBy(() -> validator.validateLlm(LlmProvider.VERTEX_AI, "SA_JSON_KEY", nullUrl));
+            assertThatNoException().isThrownBy(() -> validator.validateLlm(LlmProvider.VERTEX_AI, "SA_JSON_KEY", blankUrl));
         }
 
         @Test
@@ -347,7 +374,7 @@ class ConfigRequestValidatorTest {
                 List.of("claude-3"),
                 saJsonKeyAuth("   ")
             );
-            assertThatThrownBy(() -> validator.validateLlm("SA_JSON_KEY", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.VERTEX_AI, "SA_JSON_KEY", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("credentialsJson");
         }
@@ -363,7 +390,7 @@ class ConfigRequestValidatorTest {
             AuthConfig auth = new AuthConfig("CUSTOM_HEADERS", null, null, null, null,
                 Map.of("X-Api-Key", "secret"), null, null);
             LlmConfigRequest req = llmRequest("https://custom-llm.example.com", List.of("my-model"), auth);
-            assertThatNoException().isThrownBy(() -> validator.validateLlm("CUSTOM_HEADERS", req));
+            assertThatNoException().isThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "CUSTOM_HEADERS", req));
         }
 
         @Test
@@ -372,7 +399,7 @@ class ConfigRequestValidatorTest {
             AuthConfig auth = new AuthConfig("CUSTOM_HEADERS", null, null, null, null,
                 Map.of(), null, null);
             LlmConfigRequest req = llmRequest("https://custom-llm.example.com", List.of("my-model"), auth);
-            assertThatThrownBy(() -> validator.validateLlm("CUSTOM_HEADERS", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "CUSTOM_HEADERS", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("headers");
         }
@@ -383,7 +410,7 @@ class ConfigRequestValidatorTest {
             AuthConfig auth = new AuthConfig("CUSTOM_HEADERS", null, null, null, null,
                 null, null, null);
             LlmConfigRequest req = llmRequest("https://custom-llm.example.com", List.of("my-model"), auth);
-            assertThatThrownBy(() -> validator.validateLlm("CUSTOM_HEADERS", req))
+            assertThatThrownBy(() -> validator.validateLlm(LlmProvider.ANTHROPIC, "CUSTOM_HEADERS", req))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("headers");
         }

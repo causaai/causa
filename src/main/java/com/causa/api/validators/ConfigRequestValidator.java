@@ -2,11 +2,13 @@ package com.causa.api.validators;
 
 import com.causa.api.dto.request.ExternalConfigRequest;
 import com.causa.api.dto.request.LlmConfigRequest;
+import com.causa.common.constants.ConfigConstants.LlmProvider;
 import com.causa.common.exceptions.ConfigException;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Validates external-config and LLM-config upsert requests.
@@ -75,6 +77,11 @@ public class ConfigRequestValidator {
         "CUSTOM_HEADERS", LlmRules.headers()
     );
 
+    private static final Set<LlmProvider> LLM_URL_OPTIONAL_PROVIDERS = Set.of(
+        LlmProvider.BOB,
+        LlmProvider.VERTEX_AI
+    );
+
     // -------------------------------------------------------------------------
     // Public API
     // -------------------------------------------------------------------------
@@ -119,12 +126,16 @@ public class ConfigRequestValidator {
     }
 
     /**
-     * Validates an LLM-config upsert request for the given auth type.
+     * Validates an LLM-config upsert request for the given provider and auth type.
      *
+     * @param provider LLM provider (e.g. {@code ANTHROPIC}, {@code BOB}, {@code VERTEX_AI})
      * @param authType auth type, e.g. {@code "API_KEY"} or {@code "api_key"} (normalised internally)
-     * @throws ConfigException if the auth type is unknown or any required field is missing
+     * @throws ConfigException if the provider/auth type is invalid or any required field is missing
      */
-    public void validateLlm(String authType, LlmConfigRequest request) {
+    public void validateLlm(LlmProvider provider, String authType, LlmConfigRequest request) {
+        if (provider == null) {
+            throw new ConfigException("provider must not be null", "VALIDATION_ERROR");
+        }
         if (authType == null || authType.isBlank()) {
             throw new ConfigException("auth_config.authType must not be null or blank", "VALIDATION_ERROR");
         }
@@ -135,7 +146,9 @@ public class ConfigRequestValidator {
         if (request == null) {
             throw new ConfigException("Request body is required for auth type " + authType, "VALIDATION_ERROR");
         }
-        requireNonBlank(request.getUrl(), "url is required for " + authType);
+        if (!LLM_URL_OPTIONAL_PROVIDERS.contains(provider)) {
+            requireNonBlank(request.getUrl(), "url is required for " + provider.name());
+        }
         if (request.getModels() == null || request.getModels().isEmpty()) {
             throw new ConfigException("models must not be empty for " + authType, "VALIDATION_ERROR");
         }

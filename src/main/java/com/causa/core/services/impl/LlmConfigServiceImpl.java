@@ -88,7 +88,7 @@ public class LlmConfigServiceImpl implements LlmConfigService {
             throw new ConfigException("auth_config.authType is required for LLM config", "VALIDATION_ERROR");
         }
 
-        validator.validateLlm(authType, request);
+        validator.validateLlm(provider, authType, request);
 
         AuthConfig encrypted = encryptSensitiveFields(authType, request.getAuthConfig());
 
@@ -96,10 +96,14 @@ public class LlmConfigServiceImpl implements LlmConfigService {
             repository.deactivateAll();
         }
 
+        String normalizedUrl = request.getUrl() != null && !request.getUrl().isBlank()
+            ? request.getUrl()
+            : null;
+
         LlmConfig toSave = LlmConfig.builder()
             .id("NEW")                  // repository replaces this with a generated ID on insert
             .provider(provider)
-            .url(request.getUrl())
+            .url(normalizedUrl)
             .models(request.getModels())
             .temperature(request.getTemperature())
             .maxTokens(request.getMaxTokens())

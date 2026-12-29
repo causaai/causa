@@ -36,7 +36,7 @@ public final class LlmConfig {
     private LlmConfig(Builder builder) {
         this.id               = Objects.requireNonNull(builder.id, "id cannot be null");
         this.provider         = Objects.requireNonNull(builder.provider, "provider cannot be null");
-        this.url              = Objects.requireNonNull(builder.url, "url cannot be null");
+        this.url              = builder.url;
         this.models           = Objects.requireNonNull(builder.models, "models cannot be null");
         this.temperature      = builder.temperature;
         this.maxTokens        = builder.maxTokens;
