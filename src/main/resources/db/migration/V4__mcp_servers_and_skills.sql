@@ -91,7 +91,6 @@ CREATE TABLE IF NOT EXISTS mcp_skills (
     name        VARCHAR(128)             NOT NULL,
     description TEXT                     NOT NULL,
     content     TEXT                     NOT NULL,   -- Markdown body without front matter
-    file_name   VARCHAR(255),
     created_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
