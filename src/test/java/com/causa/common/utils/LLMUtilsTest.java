@@ -39,17 +39,21 @@ class LLMUtilsTest {
                 "claude-opus-4.8",
                 "claude-opus-4-8",
                 "claude-opus-4_8",
+                "claude-opus-4.10",
+                "claude-opus-4-10",
                 "claude-sonnet-4.7",
                 "claude-sonnet-4-7",
                 "claude-5",
                 "claude-5.0",
                 "claude-5-sonnet",
                 "anthropic/claude-opus-4.8",
+                "anthropic/claude-opus-4.10",
                 "anthropic/claude-opus-4-7",
                 "anthropic.claude-opus-4-8"
         })
         void claudeModelsEqualOrAboveThreshold_doNotSupportTemperature(String modelName) {
-            LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);            assertThat(capabilities.isSupported("temperature")).isFalse();
+            LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
+            assertThat(capabilities.isSupported("temperature")).isFalse();
             assertThat(capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)).isFalse();
             assertThat(capabilities.isSupported("max_tokens")).isTrue();
         }
@@ -110,21 +114,47 @@ class LLMUtilsTest {
         @Test
         @DisplayName("extracts major and minor versions correctly")
         void extractsMajorAndMinor() {
-            assertThat(LLMUtils.extractModelVersion("claude-opus-4.8")).contains(4.8);
-            assertThat(LLMUtils.extractModelVersion("claude-opus-4-8")).contains(4.8);
-            assertThat(LLMUtils.extractModelVersion("claude-opus-4_8")).contains(4.8);
-            assertThat(LLMUtils.extractModelVersion("claude-opus-4.7")).contains(4.7);
-            assertThat(LLMUtils.extractModelVersion("claude-sonnet-4-6")).contains(4.6);
-            assertThat(LLMUtils.extractModelVersion("claude-3-7-sonnet")).contains(3.7);
-            assertThat(LLMUtils.extractModelVersion("claude-3.5-sonnet")).contains(3.5);
+            assertThat(LLMUtils.extractModelVersion("claude-opus-4.10"))
+                    .contains(new LLMUtils.ModelVersion(4, 10));
+            assertThat(LLMUtils.extractModelVersion("claude-opus-4-8"))
+                    .contains(new LLMUtils.ModelVersion(4, 8));
+            assertThat(LLMUtils.extractModelVersion("claude-opus-4_8"))
+                    .contains(new LLMUtils.ModelVersion(4, 8));
+            assertThat(LLMUtils.extractModelVersion("claude-opus-4.7"))
+                    .contains(new LLMUtils.ModelVersion(4, 7));
+            assertThat(LLMUtils.extractModelVersion("claude-sonnet-4-6"))
+                    .contains(new LLMUtils.ModelVersion(4, 6));
+            assertThat(LLMUtils.extractModelVersion("claude-3-7-sonnet"))
+                    .contains(new LLMUtils.ModelVersion(3, 7));
+            assertThat(LLMUtils.extractModelVersion("claude-3.5-sonnet"))
+                    .contains(new LLMUtils.ModelVersion(3, 5));
         }
 
         @Test
-        @DisplayName("extracts single major version as .0")
+        @DisplayName("extracts single major version with minor=0")
         void extractsMajorOnly() {
-            assertThat(LLMUtils.extractModelVersion("claude-5")).contains(5.0);
-            assertThat(LLMUtils.extractModelVersion("claude-5-sonnet")).contains(5.0);
-            assertThat(LLMUtils.extractModelVersion("claude-3-opus")).contains(3.0);
+            assertThat(LLMUtils.extractModelVersion("claude-5"))
+                    .contains(new LLMUtils.ModelVersion(5, 0));
+            assertThat(LLMUtils.extractModelVersion("claude-5-sonnet"))
+                    .contains(new LLMUtils.ModelVersion(5, 0));
+            assertThat(LLMUtils.extractModelVersion("claude-3-opus"))
+                    .contains(new LLMUtils.ModelVersion(3, 0));
+        }
+
+        @Test
+        @DisplayName("ModelVersion.isAtLeast compares versions accurately")
+        void modelVersion_isAtLeast() {
+            var v4_10 = new LLMUtils.ModelVersion(4, 10);
+            var v4_7 = new LLMUtils.ModelVersion(4, 7);
+            var v4_6 = new LLMUtils.ModelVersion(4, 6);
+            var v5_0 = new LLMUtils.ModelVersion(5, 0);
+            var v3_7 = new LLMUtils.ModelVersion(3, 7);
+
+            assertThat(v4_10.isAtLeast(4, 7)).isTrue();
+            assertThat(v4_7.isAtLeast(4, 7)).isTrue();
+            assertThat(v4_6.isAtLeast(4, 7)).isFalse();
+            assertThat(v5_0.isAtLeast(4, 7)).isTrue();
+            assertThat(v3_7.isAtLeast(4, 7)).isFalse();
         }
 
         @Test
