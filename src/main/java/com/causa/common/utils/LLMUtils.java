@@ -1,0 +1,141 @@
+package com.causa.common.utils;
+
+import com.causa.common.constants.LLMConstants;
+
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * LLM Utilities
+ *
+ * <p>Utility class for checking parameter support (such as {@code temperature}) across
+ * various LLM models and versions.
+ *
+ * <p>Context: Newer Anthropic Claude models (version 4.7+, such as {@code claude-opus-4.7},
+ * {@code claude-opus-4.8}, and Claude 5+) deprecate or reject the {@code temperature}
+ * parameter, returning HTTP 400 Bad Request when included. Older versions (&lt; 4.7, such as
+ * Claude 3.5, Claude 3.7, Claude Sonnet 4.6, Claude Haiku 4.5) support it.
+ *
+ * <p>TODO: Configure model parameter capabilities dynamically (e.g., via OpenRouter / provider
+ * capabilities endpoint or DB configuration) rather than static version checks.
+ *
+ * @since 0.0.1
+ */
+public final class LLMUtils {
+
+    /**
+     * Regex pattern to extract major and minor version numbers from Anthropic / Claude model names.
+     * Matches patterns like:
+     * <ul>
+     *   <li>{@code claude-opus-4.8} / {@code claude-opus-4-8} / {@code claude-opus-4_8} &rarr; 4.8</li>
+     *   <li>{@code claude-opus-4.7} / {@code claude-opus-4-7} &rarr; 4.7</li>
+     *   <li>{@code claude-sonnet-4-6} &rarr; 4.6</li>
+     *   <li>{@code claude-3-7-sonnet} / {@code claude-3.7-sonnet} &rarr; 3.7</li>
+     *   <li>{@code claude-3-5-sonnet} / {@code claude-3.5-sonnet} &rarr; 3.5</li>
+     *   <li>{@code claude-5} / {@code claude-5-sonnet} &rarr; 5.0</li>
+     * </ul>
+     */
+    private static final Pattern CLAUDE_VERSION_PATTERN =
+            Pattern.compile("(?i)(?:claude|anthropic)[^0-9]*(\\d+)(?:[._\\-](\\d+))?");
+
+    /**
+     * Anthropic Claude version threshold at or above which temperature is not supported.
+     */
+    private static final double CLAUDE_TEMPERATURE_UNSUPPORTED_THRESHOLD = 4.7;
+
+    private LLMUtils() {
+        throw new AssertionError("Utility class cannot be instantiated");
+    }
+
+    /**
+     * Checks if the given model supports the {@code temperature} parameter.
+     *
+     * <p>Anthropic Claude models &gt;= 4.7 do not support temperature and will return HTTP 400 if passed.
+     * Models below 4.7 and non-Claude models default to supporting temperature.
+     *
+     * @param modelName the LLM model name/identifier
+     * @return {@code true} if temperature is supported; {@code false} if unsupported (&gt;= 4.7 for Claude)
+     */
+    public static boolean supportsTemperature(String modelName) {
+        if (modelName == null || modelName.isBlank()) {
+            return true;
+        }
+
+        if (isAnthropicClaudeModel(modelName)) {
+            Optional<Double> versionOpt = extractModelVersion(modelName);
+            if (versionOpt.isPresent()) {
+                double version = versionOpt.get();
+                // If version is >= 4.7, temperature is not supported
+                return version < CLAUDE_TEMPERATURE_UNSUPPORTED_THRESHOLD;
+            }
+        }
+
+        // Default: temperature is supported for other models / versions
+        return true;
+    }
+
+    /**
+     * Checks if a specific parameter is supported for a given model.
+     *
+     * @param modelName     the LLM model name/identifier
+     * @param parameterName the parameter name to check (e.g. "temperature", "max_tokens")
+     * @return {@code true} if supported, {@code false} otherwise
+     */
+    public static boolean isParameterSupported(String modelName, String parameterName) {
+        // TODO: detect this dynamically at runtime
+        if (parameterName == null || parameterName.isBlank()) {
+            return true;
+        }
+
+        if (LLMConstants.Fields.TEMPERATURE.equalsIgnoreCase(parameterName)
+                || "temperature".equalsIgnoreCase(parameterName)) {
+            return supportsTemperature(modelName);
+        }
+
+        return true;
+    }
+
+    /**
+     * Extracts the numerical model version from a model identifier.
+     *
+     * @param modelName the model identifier (e.g., "claude-opus-4-8", "claude-3.7-sonnet")
+     * @return an {@link Optional} containing the parsed version as a double, or empty if unrecognized
+     */
+    public static Optional<Double> extractModelVersion(String modelName) {
+        if (modelName == null || modelName.isBlank()) {
+            return Optional.empty();
+        }
+
+        Matcher matcher = CLAUDE_VERSION_PATTERN.matcher(modelName);
+        if (matcher.find()) {
+            try {
+                String majorStr = matcher.group(1);
+                String minorStr = matcher.group(2);
+                if (minorStr != null && !minorStr.isBlank()) {
+                    return Optional.of(Double.parseDouble(majorStr + "." + minorStr));
+                } else {
+                    return Optional.of(Double.parseDouble(majorStr + ".0"));
+                }
+            } catch (NumberFormatException e) {
+                return Optional.empty();
+            }
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * Checks whether the model identifier belongs to the Anthropic / Claude model family.
+     *
+     * @param modelName the model identifier
+     * @return {@code true} if model name indicates an Anthropic Claude model
+     */
+    public static boolean isAnthropicClaudeModel(String modelName) {
+        if (modelName == null || modelName.isBlank()) {
+            return false;
+        }
+        String lower = modelName.toLowerCase();
+        return lower.contains("claude") || lower.contains("anthropic");
+    }
+}
