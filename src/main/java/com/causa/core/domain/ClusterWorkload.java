@@ -3,7 +3,6 @@ package com.causa.core.domain;
 import com.causa.core.domain.ClusterEnums.WorkloadType;
 
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -12,7 +11,7 @@ import java.util.Objects;
  *
  * <p>Natural key: {@code (namespace, kind, apiGroup, name)}.
  *
- * @param id                generated ID ({@code clu_wkl_*}); {@code null} until persisted
+ * @param id                generated ID ({@code wkl_*}); {@code null} until persisted
  * @param namespace         namespace name
  * @param name              workload name
  * @param kind              workload kind
@@ -24,8 +23,6 @@ import java.util.Objects;
  * @param availableReplicas available replica count (non-negative)
  * @param k8sCreatedAt      creationTimestamp from the cluster; may be {@code null}
  * @param labels            workload labels (never {@code null})
- * @param containers        container details (never {@code null})
- * @param podNames          names of correlated pods (never {@code null})
  * @param lastSeenAt       last time the resource was observed; may be {@code null} before persistence
  * @param createdAt         cache row creation time; may be {@code null} before persistence
  * @param updatedAt         cache row update time; may be {@code null} before persistence
@@ -44,8 +41,6 @@ public record ClusterWorkload(
         int availableReplicas,
         OffsetDateTime k8sCreatedAt,
         Map<String, String> labels,
-        List<Container> containers,
-        List<String> podNames,
         OffsetDateTime lastSeenAt,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
@@ -65,41 +60,12 @@ public record ClusterWorkload(
         requireNonNegative(desiredReplicas, "desiredReplicas");
         requireNonNegative(readyReplicas, "readyReplicas");
         requireNonNegative(availableReplicas, "availableReplicas");
-        labels     = labels == null ? Map.of() : Map.copyOf(labels);
-        containers = containers == null ? List.of() : List.copyOf(containers);
-        podNames   = podNames == null ? List.of() : List.copyOf(podNames);
+        labels = labels == null ? Map.of() : Map.copyOf(labels);
     }
 
     private static void requireNonNegative(int value, String field) {
         if (value < 0) {
             throw new IllegalArgumentException(field + " cannot be negative: " + value);
-        }
-    }
-
-    /**
-     * Container details stored in the {@code containers} JSONB column.
-     *
-     * @param name              container name
-     * @param image             container image
-     * @param ready             readiness
-     * @param restartCount      restarts reported by the pod status (non-negative)
-     * @param resourcesRequests resource requests (never {@code null})
-     * @param resourcesLimits   resource limits (never {@code null})
-     */
-    public record Container(
-            String name,
-            String image,
-            boolean ready,
-            int restartCount,
-            Map<String, String> resourcesRequests,
-            Map<String, String> resourcesLimits
-    ) {
-        public Container {
-            if (restartCount < 0) {
-                throw new IllegalArgumentException("restartCount cannot be negative: " + restartCount);
-            }
-            resourcesRequests = resourcesRequests == null ? Map.of() : Map.copyOf(resourcesRequests);
-            resourcesLimits   = resourcesLimits == null ? Map.of() : Map.copyOf(resourcesLimits);
         }
     }
 }

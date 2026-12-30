@@ -18,13 +18,12 @@ public final class ClusterEnums {
      *
      * <p>Each value carries the Kubernetes {@code kind} and the API group, because a workload's
      * identity in {@code cluster_workloads} includes {@code api_group}. The core group
-     * (Pods) uses the empty string, matching the {@code NOT NULL DEFAULT ''} column.
+     * uses the empty string, matching the {@code NOT NULL DEFAULT ''} column.
      */
     public enum WorkloadType {
         DEPLOYMENT("Deployment", "apps"),
         STATEFULSET("StatefulSet", "apps"),
         DAEMONSET("DaemonSet", "apps"),
-        POD("Pod", ""),
         JOB("Job", "batch"),
         CRONJOB("CronJob", "batch"),
         DEPLOYMENTCONFIG("DeploymentConfig", "apps.openshift.io");
@@ -76,56 +75,6 @@ public final class ClusterEnums {
                     .filter(t -> t.name().equalsIgnoreCase(key) || t.kind.equalsIgnoreCase(key))
                     .findFirst()
                     .orElseThrow(() -> unknown("workload type", value));
-        }
-    }
-
-    /**
-     * Telemetry / observability datasource types discovered in the cluster.
-     *
-     * <p>The enum name is the persisted value of {@code cluster_datasources.type}.
-     */
-    public enum DatasourceType {
-        PROMETHEUS("Prometheus"),
-        SERVICE_MONITOR("ServiceMonitor"),
-        POD_MONITOR("PodMonitor"),
-        PROMETHEUS_RULE("PrometheusRule"),
-        GRAFANA("Grafana"),
-        GRAFANA_DATASOURCE("GrafanaDatasource"),
-        ALERTMANAGER("Alertmanager"),
-        OPENSHIFT_MONITORING("OpenShiftMonitoring"),
-        CAUSA_MCP_SERVER("CausaMcpServer"),
-        JAFRA_ANALYZER("JafraAnalyzer"),
-        INSTANA("Instana"),
-        CRYOSTAT("Cryostat"),
-        KRUIZE("Kruize"),
-        CONFIGMAP_DATASOURCE("ConfigMapDataSource"),
-        SECRET_DATASOURCE("SecretDataSource"),
-        CUSTOM_CRD("CustomCRD");
-
-        private final String displayName;
-
-        DatasourceType(String displayName) {
-            this.displayName = displayName;
-        }
-
-        /** @return the human-readable name, e.g. {@code "ServiceMonitor"} */
-        public String getDisplayName() {
-            return displayName;
-        }
-
-        /**
-         * Looks up a type by enum name or display name (case-insensitive).
-         *
-         * @param value e.g. {@code "PROMETHEUS_RULE"} or {@code "PrometheusRule"}
-         * @return the matching type
-         * @throws IllegalArgumentException if {@code value} is null, blank or unknown
-         */
-        public static DatasourceType fromString(String value) {
-            String key = requireText(value, "datasource type");
-            return Arrays.stream(values())
-                    .filter(t -> t.name().equalsIgnoreCase(key) || t.displayName.equalsIgnoreCase(key))
-                    .findFirst()
-                    .orElseThrow(() -> unknown("datasource type", value));
         }
     }
 

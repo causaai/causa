@@ -7,9 +7,10 @@ import org.apache.commons.lang3.RandomStringUtils;
  *
  * <p>All entity IDs follow the convention {@code {prefix}_{16-char-alphanumeric}}.
  * Most IDs are 21 characters (4-char prefix + _ + 16 random).
- * Settings and cluster inventory IDs use longer two-part prefixes and {@code VARCHAR(24)} PK columns:
- * {@code ext_cnf_}, {@code llm_cnf_}, {@code clu_nsp_}, {@code clu_wkl_} and {@code clu_dts_}
- * = 24 characters total.
+ * Settings IDs use longer two-part prefixes and {@code VARCHAR(24)} PK columns:
+ * {@code ext_cnf_} and {@code llm_cnf_} = 24 characters total.
+ * Cluster inventory IDs use 3-letter prefixes ({@code nsp_}, {@code wkl_}, {@code pod_})
+ * = 20 characters total.
  *
  * <p>Uses {@link RandomStringUtils#secure()} which is backed by {@link java.security.SecureRandom}
  * — cryptographically strong and thread-safe. Produces 16 characters from a 62-char alphabet
@@ -26,9 +27,9 @@ import org.apache.commons.lang3.RandomStringUtils;
  *   health_checks   → hchk_&lt;16&gt;
  *   external_configs → ext_cnf_&lt;16&gt;
  *   llm_configs      → llm_cnf_&lt;16&gt;
- *   cluster_namespaces  → clu_nsp_&lt;16&gt;
- *   cluster_workloads   → clu_wkl_&lt;16&gt;
- *   cluster_datasources → clu_dts_&lt;16&gt;
+ *   cluster_namespaces  → nsp_&lt;16&gt;
+ *   cluster_workloads   → wkl_&lt;16&gt;
+ *   cluster_pods        → pod_&lt;16&gt;
  * </pre>
  *
  * @since 0.0.1
@@ -80,27 +81,27 @@ public final class IdUtils {
     }
 
     /**
-     * Generates a unique cluster namespace ID: {@code clu_nsp_<16-char-alphanumeric>}.
-     * Total length = 24 chars. Used for {@code cluster_namespaces} rows.
+     * Generates a unique cluster namespace ID: {@code nsp_<16-char-alphanumeric>}.
+     * Total length = 20 chars. Used for {@code cluster_namespaces} rows.
      */
     public static String generateClusterNamespaceId() {
-        return "clu_nsp_" + randomAlphanumeric16();
+        return "nsp_" + randomAlphanumeric16();
     }
 
     /**
-     * Generates a unique cluster workload ID: {@code clu_wkl_<16-char-alphanumeric>}.
-     * Total length = 24 chars. Used for {@code cluster_workloads} rows.
+     * Generates a unique cluster workload ID: {@code wkl_<16-char-alphanumeric>}.
+     * Total length = 20 chars. Used for {@code cluster_workloads} rows.
      */
     public static String generateClusterWorkloadId() {
-        return "clu_wkl_" + randomAlphanumeric16();
+        return "wkl_" + randomAlphanumeric16();
     }
 
     /**
-     * Generates a unique cluster datasource ID: {@code clu_dts_<16-char-alphanumeric>}.
-     * Total length = 24 chars. Used for {@code cluster_datasources} rows.
+     * Generates a unique cluster pods ID: {@code pod_<16-char-alphanumeric>}.
+     * Total length = 20 chars. Used for {@code cluster_pods} rows.
      */
-    public static String generateClusterDatasourceId() {
-        return "clu_dts_" + randomAlphanumeric16();
+    public static String generateClusterPodId() {
+        return "pod_" + randomAlphanumeric16();
     }
 
     /** Returns 16 alphanumeric characters from a SecureRandom source. */

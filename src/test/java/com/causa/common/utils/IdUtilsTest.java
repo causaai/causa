@@ -52,10 +52,10 @@ class IdUtilsTest {
     @Nested
     @DisplayName("generateClusterNamespaceId() Tests")
     class ClusterNamespaceIdTests {
-        @Test void hasCorrectPrefix() { assertThat(IdUtils.generateClusterNamespaceId()).startsWith("clu_nsp_"); }
-        @Test void hasCorrectLength() { assertThat(IdUtils.generateClusterNamespaceId()).hasSize(24); }
+        @Test void hasCorrectPrefix() { assertThat(IdUtils.generateClusterNamespaceId()).startsWith("nsp_"); }
+        @Test void hasCorrectLength() { assertThat(IdUtils.generateClusterNamespaceId()).hasSize(20); }
         @Test void isAlphanumericSuffix() {
-            assertThat(IdUtils.generateClusterNamespaceId().substring(8)).matches("[a-zA-Z0-9]{16}");
+            assertThat(IdUtils.generateClusterNamespaceId().substring(4)).matches("[a-zA-Z0-9]{16}");
         }
         @RepeatedTest(5)
         void isUnique() {
@@ -68,10 +68,10 @@ class IdUtilsTest {
     @Nested
     @DisplayName("generateClusterWorkloadId() Tests")
     class ClusterWorkloadIdTests {
-        @Test void hasCorrectPrefix() { assertThat(IdUtils.generateClusterWorkloadId()).startsWith("clu_wkl_"); }
-        @Test void hasCorrectLength() { assertThat(IdUtils.generateClusterWorkloadId()).hasSize(24); }
+        @Test void hasCorrectPrefix() { assertThat(IdUtils.generateClusterWorkloadId()).startsWith("wkl_"); }
+        @Test void hasCorrectLength() { assertThat(IdUtils.generateClusterWorkloadId()).hasSize(20); }
         @Test void isAlphanumericSuffix() {
-            assertThat(IdUtils.generateClusterWorkloadId().substring(8)).matches("[a-zA-Z0-9]{16}");
+            assertThat(IdUtils.generateClusterWorkloadId().substring(4)).matches("[a-zA-Z0-9]{16}");
         }
         @RepeatedTest(5)
         void isUnique() {
@@ -82,18 +82,19 @@ class IdUtilsTest {
     }
 
     @Nested
-    @DisplayName("generateClusterDatasourceId() Tests")
-    class ClusterDatasourceIdTests {
-        @Test void hasCorrectPrefix() { assertThat(IdUtils.generateClusterDatasourceId()).startsWith("clu_dts_"); }
-        @Test void hasCorrectLength() { assertThat(IdUtils.generateClusterDatasourceId()).hasSize(24); }
+    @DisplayName("generateClusterPodId() Tests")
+    class ClusterPodIdTests {
+        @Test void hasCorrectPrefix() { assertThat(IdUtils.generateClusterPodId()).startsWith("pod_"); }
+        @Test void hasCorrectLength() { assertThat(IdUtils.generateClusterPodId()).hasSize(20); }
         @Test void isAlphanumericSuffix() {
-            assertThat(IdUtils.generateClusterDatasourceId().substring(8)).matches("[a-zA-Z0-9]{16}");
+            assertThat(IdUtils.generateClusterPodId().substring(4)).matches("[a-zA-Z0-9]{16}");
         }
         @RepeatedTest(5)
         void isUnique() {
             Set<String> ids = new HashSet<>();
-            for (int i = 0; i < 100; i++) ids.add(IdUtils.generateClusterDatasourceId());
+            for (int i = 0; i < 100; i++) ids.add(IdUtils.generateClusterPodId());
             assertThat(ids).hasSize(100);
         }
     }
+
 }

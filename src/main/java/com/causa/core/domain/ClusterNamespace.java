@@ -7,7 +7,7 @@ import java.util.Objects;
 /**
  * Cluster namespace domain model — mirrors the {@code cluster_namespaces} table.
  *
- * @param id          generated ID ({@code clu_nsp_*}); {@code null} until persisted
+ * @param id          generated ID ({@code nsp_*}); {@code null} until persisted
  * @param name        namespace name (natural key)
  * @param status      e.g. Active, Terminating
  * @param category    Application, Observability, Causa Control Plane, OpenShift System or System
