@@ -45,6 +45,7 @@ public final class LogMessages {
         public static final String UNSUPPORTED_PROVIDER = "Unsupported LLM provider";
         public static final String MISSING_CONFIGURATION = "Missing required LLM configuration";
         public static final String MODEL_NOT_AVAILABLE = "LLM chat model not available";
+        public static final String TEMPERATURE_NOT_SUPPORTED = "Temperature parameter is not supported for model; skipping temperature";
         
         // BOB Shell specific log messages
         public static final String BOB_VERSION_CHECK_TIMEOUT = "BOB Shell version check timed out";

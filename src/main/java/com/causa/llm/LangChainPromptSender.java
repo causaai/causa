@@ -4,6 +4,7 @@ import com.causa.common.constants.LLMConstants;
 import com.causa.common.exceptions.LLMException;
 import com.causa.common.logging.CausaLogger;
 import com.causa.common.logging.LogMessages;
+import com.causa.common.utils.LLMUtils;
 import com.causa.config.LlmConfigCache;
 import com.causa.core.domain.LLMRequest;
 import com.causa.core.domain.LLMResponse;
@@ -332,6 +333,9 @@ public class LangChainPromptSender implements PromptSender {
      */
     private ChatRequest buildChatRequest(List<ChatMessage> messages, LLMRequest request,
             dev.langchain4j.service.tool.ToolProviderResult toolProviderResult) {
+        String modelName = resolveModel(request);
+        LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
+
         ChatRequest.Builder builder = ChatRequest.builder()
                 .messages(messages);
 
@@ -344,12 +348,28 @@ public class LangChainPromptSender implements PromptSender {
                 builder.maxOutputTokens(request.maxTokens().get());
             }
             if (request.temperature().isPresent()) {
-                builder.temperature(request.temperature().get());
+                if (capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)) {
+                    builder.temperature(request.temperature().get());
+                } else {
+                    log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
+                            .field(LLMConstants.Fields.MODEL, modelName)
+                            .log();
+                }
             }
         } else {
+            Double temp = null;
+            if (request.temperature().isPresent()) {
+                if (capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)) {
+                    temp = request.temperature().get();
+                } else {
+                    log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
+                            .field(LLMConstants.Fields.MODEL, modelName)
+                            .log();
+                }
+            }
             ChatRequestParameters parameters = ChatRequestParameters.builder()
                     .maxOutputTokens(request.maxTokens().orElse(null))
-                    .temperature(request.temperature().orElse(null))
+                    .temperature(temp)
                     .build();
             builder.parameters(parameters);
         }

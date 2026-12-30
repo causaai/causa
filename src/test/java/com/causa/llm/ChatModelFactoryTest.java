@@ -3,6 +3,7 @@ package com.causa.llm;
 import com.causa.common.constants.ConfigConstants.LlmProvider;
 import com.causa.common.constants.LLMConstants;
 import com.causa.common.exceptions.LLMException;
+import dev.langchain4j.model.chat.ChatModel;
 import com.causa.config.LlmConfigCache;
 import com.causa.core.domain.LlmConfig;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +28,42 @@ class ChatModelFactoryTest {
 
     private ChatModelFactory factory() {
         return new ChatModelFactory(llmConfigCache);
+    }
+
+    /** Helper: extracts the temperature field value from a ChatModel via reflection. */
+    private Double getModelTemperature(ChatModel model) throws Exception {
+        Class<?> clazz = model.getClass();
+        while (clazz != null) {
+            for (java.lang.reflect.Field field : clazz.getDeclaredFields()) {
+                if ("temperature".equalsIgnoreCase(field.getName())) {
+                    field.setAccessible(true);
+                    Object val = field.get(model);
+                    return val != null ? ((Number) val).doubleValue() : null;
+                }
+            }
+            clazz = clazz.getSuperclass();
+        }
+        // If nested in a delegate client (e.g. AnthropicClient / client)
+        for (java.lang.reflect.Field field : model.getClass().getDeclaredFields()) {
+            if ("client".equalsIgnoreCase(field.getName()) || "defaultRequestParameters".equalsIgnoreCase(field.getName())) {
+                field.setAccessible(true);
+                Object delegate = field.get(model);
+                if (delegate != null) {
+                    Class<?> dClazz = delegate.getClass();
+                    while (dClazz != null) {
+                        for (java.lang.reflect.Field dField : dClazz.getDeclaredFields()) {
+                            if ("temperature".equalsIgnoreCase(dField.getName())) {
+                                dField.setAccessible(true);
+                                Object val = dField.get(delegate);
+                                return val != null ? ((Number) val).doubleValue() : null;
+                            }
+                        }
+                        dClazz = dClazz.getSuperclass();
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** Helper: returns an active LlmConfig with the given provider and model. */
@@ -67,6 +104,44 @@ class ChatModelFactoryTest {
             // authConfig.apiKey() is null on the config built by activeConfig()
             assertThatThrownBy(() -> factory().chatModel())
                     .isInstanceOf(LLMException.class);
+        }
+
+        @Test
+        @DisplayName("builds AnthropicChatModel successfully for Claude >= 4.7 with omitted temperature")
+        void buildsModel_forClaude48() throws Exception {
+            var authConfig = new com.causa.core.domain.AuthConfig(
+                    "API_KEY", "sk-ant-test-key", null, null, null, null, null, null);
+            LlmConfig cfg = LlmConfig.builder()
+                    .id("llm_cnf_test")
+                    .provider(LlmProvider.ANTHROPIC)
+                    .url("https://api.anthropic.com")
+                    .models(List.of("claude-opus-4.8"))
+                    .temperature(java.math.BigDecimal.valueOf(0.5))
+                    .authConfig(authConfig)
+                    .build();
+            when(llmConfigCache.getActive()).thenReturn(Optional.of(cfg));
+            ChatModel model = factory().chatModel();
+            assertThat(model).isNotNull();
+            assertThat(getModelTemperature(model)).isNull();
+        }
+
+        @Test
+        @DisplayName("builds AnthropicChatModel successfully for Claude < 4.7 with temperature")
+        void buildsModel_forClaude37() throws Exception {
+            var authConfig = new com.causa.core.domain.AuthConfig(
+                    "API_KEY", "sk-ant-test-key", null, null, null, null, null, null);
+            LlmConfig cfg = LlmConfig.builder()
+                    .id("llm_cnf_test")
+                    .provider(LlmProvider.ANTHROPIC)
+                    .url("https://api.anthropic.com")
+                    .models(List.of("claude-3-7-sonnet"))
+                    .temperature(java.math.BigDecimal.valueOf(0.5))
+                    .authConfig(authConfig)
+                    .build();
+            when(llmConfigCache.getActive()).thenReturn(Optional.of(cfg));
+            ChatModel model = factory().chatModel();
+            assertThat(model).isNotNull();
+            assertThat(getModelTemperature(model)).isEqualTo(0.5);
         }
     }
 
