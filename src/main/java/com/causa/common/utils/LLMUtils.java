@@ -1,8 +1,6 @@
 package com.causa.common.utils;
 
 import com.causa.common.constants.LLMConstants;
-import com.causa.common.logging.CausaLogger;
-import com.causa.common.logging.LogMessages;
 
 import java.util.HashSet;
 import java.util.Optional;
@@ -28,8 +26,6 @@ import java.util.stream.Collectors;
  */
 public final class LLMUtils {
 
-    private static final CausaLogger log = CausaLogger.getLogger(LLMUtils.class);
-
     /**
      * Regex pattern to extract major and minor version numbers from Anthropic / Claude model names.
      * Matches patterns like:
@@ -46,9 +42,14 @@ public final class LLMUtils {
             Pattern.compile("(?i)(?:claude|anthropic)[^0-9]*(\\d+)(?:[._\\-](\\d+))?");
 
     /**
-     * Anthropic Claude version threshold at or above which temperature is not supported.
+     * Anthropic Claude major version threshold for temperature deprecation.
      */
-    private static final double CLAUDE_TEMPERATURE_UNSUPPORTED_THRESHOLD = 4.7;
+    private static final int CLAUDE_TEMP_MAJOR_THRESHOLD = 4;
+
+    /**
+     * Anthropic Claude minor version threshold at major version 4 for temperature deprecation.
+     */
+    private static final int CLAUDE_TEMP_MINOR_THRESHOLD = 7;
 
     private LLMUtils() {
         throw new AssertionError("Utility class cannot be instantiated");
@@ -57,8 +58,7 @@ public final class LLMUtils {
     /**
      * Generic parameter verification function for a given model.
      *
-     * <p>Internally verifies model parameter compatibility (e.g., temperature) and logs warnings
-     * when unsupported parameters are encountered for the model.
+     * <p>Identifies unsupported parameters for the specified model without side effects.
      *
      * @param modelName the LLM model name/identifier
      * @return {@link ModelCapabilities} describing the supported parameters for the model
@@ -68,12 +68,9 @@ public final class LLMUtils {
 
         // TODO: verify params dynamically (e.g. via OpenRouter / provider capabilities schema)
         if (modelName != null && !modelName.isBlank() && isAnthropicClaudeModel(modelName)) {
-            Optional<Double> versionOpt = extractModelVersion(modelName);
-            if (versionOpt.isPresent() && versionOpt.get() >= CLAUDE_TEMPERATURE_UNSUPPORTED_THRESHOLD) {
+            Optional<ModelVersion> versionOpt = extractModelVersion(modelName);
+            if (versionOpt.isPresent() && versionOpt.get().isAtLeast(CLAUDE_TEMP_MAJOR_THRESHOLD, CLAUDE_TEMP_MINOR_THRESHOLD)) {
                 unsupported.add(LLMConstants.Fields.TEMPERATURE);
-                log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
-                        .field(LLMConstants.Fields.MODEL, modelName)
-                        .log();
             }
         }
 
@@ -81,12 +78,12 @@ public final class LLMUtils {
     }
 
     /**
-     * Extracts the numerical model version from a model identifier.
+     * Extracts the structured model version from a model identifier.
      *
-     * @param modelName the model identifier (e.g., "claude-opus-4-8", "claude-3.7-sonnet")
-     * @return an {@link Optional} containing the parsed version as a double, or empty if unrecognized
+     * @param modelName the model identifier (e.g., "claude-opus-4-8", "claude-opus-4.10", "claude-3.7-sonnet")
+     * @return an {@link Optional} containing the parsed {@link ModelVersion}, or empty if unrecognized
      */
-    public static Optional<Double> extractModelVersion(String modelName) {
+    public static Optional<ModelVersion> extractModelVersion(String modelName) {
         if (modelName == null || modelName.isBlank()) {
             return Optional.empty();
         }
@@ -94,19 +91,36 @@ public final class LLMUtils {
         Matcher matcher = CLAUDE_VERSION_PATTERN.matcher(modelName);
         if (matcher.find()) {
             try {
-                String majorStr = matcher.group(1);
+                int major = Integer.parseInt(matcher.group(1));
                 String minorStr = matcher.group(2);
-                if (minorStr != null && !minorStr.isBlank()) {
-                    return Optional.of(Double.parseDouble(majorStr + "." + minorStr));
-                } else {
-                    return Optional.of(Double.parseDouble(majorStr + ".0"));
-                }
+                int minor = (minorStr != null && !minorStr.isBlank()) ? Integer.parseInt(minorStr) : 0;
+                return Optional.of(new ModelVersion(major, minor));
             } catch (NumberFormatException e) {
                 return Optional.empty();
             }
         }
 
         return Optional.empty();
+    }
+
+    /**
+     * Structured model version with major and minor integer components.
+     *
+     * @param major major version number
+     * @param minor minor version number
+     */
+    public record ModelVersion(int major, int minor) {
+
+        /**
+         * Checks if this version is greater than or equal to the specified target major and minor version.
+         *
+         * @param targetMajor target major version
+         * @param targetMinor target minor version
+         * @return {@code true} if this version &gt;= target version
+         */
+        public boolean isAtLeast(int targetMajor, int targetMinor) {
+            return this.major > targetMajor || (this.major == targetMajor && this.minor >= targetMinor);
+        }
     }
 
     /**
