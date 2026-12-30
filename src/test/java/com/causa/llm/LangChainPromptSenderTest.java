@@ -156,5 +156,43 @@ class LangChainPromptSenderTest {
             assertThatThrownBy(() -> sender.send(request))
                     .isInstanceOf(LLMException.class);
         }
+
+        @Test
+        @DisplayName("omits temperature parameter for Claude >= 4.7 models")
+        void send_omitsTemperatureForClaude48() {
+            when(llmConfigCache.getActive()).thenReturn(Optional.of(activeConfig("claude-opus-4.8")));
+            when(chatModelFactory.chatModel()).thenReturn(chatModel);
+            var captor = org.mockito.ArgumentCaptor.forClass(ChatRequest.class);
+            when(chatModel.chat(captor.capture())).thenReturn(
+                    dev.langchain4j.model.chat.response.ChatResponse.builder()
+                            .aiMessage(dev.langchain4j.data.message.AiMessage.from("ok"))
+                            .build()
+            );
+
+            LangChainPromptSender sender = new LangChainPromptSender(chatModelFactory, llmConfigCache, null);
+            sender.send(LLMRequest.builder("prompt").temperature(0.2).build());
+
+            ChatRequest captured = captor.getValue();
+            assertThat(captured.parameters().temperature()).isNull();
+        }
+
+        @Test
+        @DisplayName("includes temperature parameter for Claude < 4.7 models")
+        void send_includesTemperatureForClaude37() {
+            when(llmConfigCache.getActive()).thenReturn(Optional.of(activeConfig("claude-3-7-sonnet")));
+            when(chatModelFactory.chatModel()).thenReturn(chatModel);
+            var captor = org.mockito.ArgumentCaptor.forClass(ChatRequest.class);
+            when(chatModel.chat(captor.capture())).thenReturn(
+                    dev.langchain4j.model.chat.response.ChatResponse.builder()
+                            .aiMessage(dev.langchain4j.data.message.AiMessage.from("ok"))
+                            .build()
+            );
+
+            LangChainPromptSender sender = new LangChainPromptSender(chatModelFactory, llmConfigCache, null);
+            sender.send(LLMRequest.builder("prompt").temperature(0.2).build());
+
+            ChatRequest captured = captor.getValue();
+            assertThat(captured.parameters().temperature()).isEqualTo(0.2);
+        }
     }
 }
