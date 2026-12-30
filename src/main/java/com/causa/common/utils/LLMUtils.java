@@ -1,28 +1,34 @@
 package com.causa.common.utils;
 
 import com.causa.common.constants.LLMConstants;
+import com.causa.common.logging.CausaLogger;
+import com.causa.common.logging.LogMessages;
 
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * LLM Utilities
  *
- * <p>Utility class for checking parameter support (such as {@code temperature}) across
+ * <p>Utility class for checking and verifying parameter support (such as {@code temperature}) across
  * various LLM models and versions.
  *
  * <p>Context: Newer Anthropic Claude models (version 4.7+, such as {@code claude-opus-4.7},
  * {@code claude-opus-4.8}, and Claude 5+) deprecate or reject the {@code temperature}
  * parameter, returning HTTP 400 Bad Request when included. Older versions (&lt; 4.7, such as
  * Claude 3.5, Claude 3.7, Claude Sonnet 4.6, Claude Haiku 4.5) support it.
- *
  * <p>TODO: Configure model parameter capabilities dynamically (e.g., via OpenRouter / provider
  * capabilities endpoint or DB configuration) rather than static version checks.
  *
  * @since 0.0.1
  */
 public final class LLMUtils {
+
+    private static final CausaLogger log = CausaLogger.getLogger(LLMUtils.class);
 
     /**
      * Regex pattern to extract major and minor version numbers from Anthropic / Claude model names.
@@ -49,51 +55,29 @@ public final class LLMUtils {
     }
 
     /**
-     * Checks if the given model supports the {@code temperature} parameter.
+     * Generic parameter verification function for a given model.
      *
-     * <p>Anthropic Claude models &gt;= 4.7 do not support temperature and will return HTTP 400 if passed.
-     * Models below 4.7 and non-Claude models default to supporting temperature.
+     * <p>Internally verifies model parameter compatibility (e.g., temperature) and logs warnings
+     * when unsupported parameters are encountered for the model.
      *
      * @param modelName the LLM model name/identifier
-     * @return {@code true} if temperature is supported; {@code false} if unsupported (&gt;= 4.7 for Claude)
+     * @return {@link ModelCapabilities} describing the supported parameters for the model
      */
-    public static boolean supportsTemperature(String modelName) {
-        if (modelName == null || modelName.isBlank()) {
-            return true;
-        }
+    public static ModelCapabilities verifyModelParams(String modelName) {
+        Set<String> unsupported = new HashSet<>();
 
-        if (isAnthropicClaudeModel(modelName)) {
+        // TODO: verify params dynamically (e.g. via OpenRouter / provider capabilities schema)
+        if (modelName != null && !modelName.isBlank() && isAnthropicClaudeModel(modelName)) {
             Optional<Double> versionOpt = extractModelVersion(modelName);
-            if (versionOpt.isPresent()) {
-                double version = versionOpt.get();
-                // If version is >= 4.7, temperature is not supported
-                return version < CLAUDE_TEMPERATURE_UNSUPPORTED_THRESHOLD;
+            if (versionOpt.isPresent() && versionOpt.get() >= CLAUDE_TEMPERATURE_UNSUPPORTED_THRESHOLD) {
+                unsupported.add(LLMConstants.Fields.TEMPERATURE);
+                log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
+                        .field(LLMConstants.Fields.MODEL, modelName)
+                        .log();
             }
         }
 
-        // Default: temperature is supported for other models / versions
-        return true;
-    }
-
-    /**
-     * Checks if a specific parameter is supported for a given model.
-     *
-     * @param modelName     the LLM model name/identifier
-     * @param parameterName the parameter name to check (e.g. "temperature", "max_tokens")
-     * @return {@code true} if supported, {@code false} otherwise
-     */
-    public static boolean isParameterSupported(String modelName, String parameterName) {
-        // TODO: detect this dynamically at runtime
-        if (parameterName == null || parameterName.isBlank()) {
-            return true;
-        }
-
-        if (LLMConstants.Fields.TEMPERATURE.equalsIgnoreCase(parameterName)
-                || "temperature".equalsIgnoreCase(parameterName)) {
-            return supportsTemperature(modelName);
-        }
-
-        return true;
+        return new ModelCapabilities(unsupported);
     }
 
     /**
@@ -137,5 +121,36 @@ public final class LLMUtils {
         }
         String lower = modelName.toLowerCase();
         return lower.contains("claude") || lower.contains("anthropic");
+    }
+
+    /**
+     * Model parameter capabilities container.
+     *
+     * <p>Encapsulates parameter compatibility in a generic, parameter-agnostic way.
+     *
+     * @param unsupportedParameters set of parameter names unsupported by the model (case-insensitive)
+     */
+    public record ModelCapabilities(Set<String> unsupportedParameters) {
+
+        public ModelCapabilities {
+            unsupportedParameters = unsupportedParameters != null
+                    ? unsupportedParameters.stream()
+                            .map(String::toLowerCase)
+                            .collect(Collectors.toUnmodifiableSet())
+                    : Set.of();
+        }
+
+        /**
+         * Checks if a given parameter name is supported by the model.
+         *
+         * @param parameterName the parameter name (e.g. "temperature", "max_tokens", "reasoning")
+         * @return {@code true} if supported, {@code false} if explicitly marked unsupported
+         */
+        public boolean isSupported(String parameterName) {
+            if (parameterName == null || parameterName.isBlank()) {
+                return true;
+            }
+            return !unsupportedParameters.contains(parameterName.toLowerCase());
+        }
     }
 }
