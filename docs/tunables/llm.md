@@ -70,7 +70,7 @@ Sensitive fields are AES-256-GCM encrypted in the database and returned as `****
 |---|---|---|
 | `url` | string | LLM API endpoint URL |
 | `models` | string[] | Ordered model list (e.g. `["claude-sonnet-4-6"]`) |
-| `temperature` | decimal | Sampling temperature (0.0–1.0). Keep 0.0–0.2 for RCA |
+| `temperature` | decimal | Sampling temperature (0.0–1.0). Keep 0.0–0.2 for RCA. Omitted automatically for models that reject it (e.g. Claude >= 4.7) |
 | `max_tokens` | integer | Maximum output tokens. Claude supports up to 64k |
 | `timeout_ms` | integer | Request timeout in milliseconds. BOB Shell needs ≥ 180 000 |
 | `is_active` | boolean | Activates this provider; deactivates all others |
@@ -85,9 +85,19 @@ All tunable live via `PUT /api/v1/configs/llm/{provider}` — no restart needed.
 
 | Field | Default | Guidance |
 |---|---|---|
-| `temperature` | `0.1` | Keep low (0.0–0.2) for RCA — deterministic output reduces hallucinations |
+| `temperature` | `0.1` | Keep low (0.0–0.2) for RCA — deterministic output reduces hallucinations. Automatically omitted for models that deprecate it |
 | `max_tokens` | `8192` | Increase if RCA responses are truncated; Claude supports up to 64k |
 | `timeout_ms` | `30000` | BOB Shell needs 180 000; Anthropic direct is typically under 30 000 |
+
+### Model compatibility for `temperature`
+
+Parameter support is verified at runtime via `LLMUtils.verifyModelParams(modelName)`:
+
+| Model Family / Version | Temperature Supported | Behavior |
+|---|---|---|
+| **Claude < 4.7** (e.g. `claude-3-5-sonnet`, `claude-3-7-sonnet`, `claude-sonnet-4-6`, `claude-haiku-4-5`) | **Yes** | Passed to model builder and prompt requests (`0.0–1.0`) |
+| **Claude >= 4.7** (e.g. `claude-opus-4.7`, `claude-opus-4.8`, `claude-5+`) | **No** (Deprecated by Anthropic) | Automatically omitted from request payloads to prevent HTTP 400 errors; a warning is logged |
+| **Non-Claude Models** (e.g. `gpt-4o`, `watsonx`, `llama`, `mistral`) | **Yes** | Supported and passed as configured |
 
 ---
 
