@@ -99,6 +99,16 @@
             <artifactId>quarkus-smallrye-openapi</artifactId>
         </dependency>
 
+        <!-- Kubernetes / OpenShift client (Fabric8) — cluster inventory discovery & watchers -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-kubernetes-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.fabric8</groupId>
+            <artifactId>openshift-client</artifactId>
+        </dependency>
+
         <!-- Scheduler -->
         <dependency>
             <groupId>io.quarkus</groupId>
