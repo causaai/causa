@@ -4,6 +4,7 @@ import com.causa.common.constants.LLMConstants;
 import com.causa.common.exceptions.LLMException;
 import com.causa.common.logging.CausaLogger;
 import com.causa.common.logging.LogMessages;
+import com.causa.common.utils.LLMUtils;
 import com.causa.config.LlmConfigCache;
 import com.causa.core.domain.LlmConfig;
 import com.google.auth.oauth2.GoogleCredentials;
@@ -134,25 +135,33 @@ public class ChatModelFactory {
         int maxTokens = llm.getMaxTokens() != null ? llm.getMaxTokens() : 8192;
         long timeoutSeconds = llm.getTimeoutMs() != null ? llm.getTimeoutMs() / 1000L : 180L;
 
+        LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
+
+        boolean temperatureSupported = capabilities.isSupported(LLMConstants.Fields.TEMPERATURE);
+
         log.info(LogMessages.LLM.LLM_PROVIDER_DETECTED)
             .field(LLMConstants.Fields.PROVIDER, LLMConstants.Provider.ANTHROPIC)
             .field(LLMConstants.Fields.AUTH_TYPE, LLMConstants.AuthModes.API_KEY)
             .field(LLMConstants.Fields.MODEL, modelName)
-            .field(LLMConstants.Fields.TEMPERATURE, temperature)
+            .field(LLMConstants.Fields.TEMPERATURE, temperatureSupported ? temperature : "omitted (unsupported)")
             .field(LLMConstants.Fields.MAX_TOKENS, maxTokens)
             .field(LLMConstants.Fields.CACHE_ENABLED, true)
             .log();
 
-        return AnthropicChatModel.builder()
+        var builder = AnthropicChatModel.builder()
             .apiKey(apiKey)
             .modelName(modelName)
-            .temperature(temperature)
             .maxTokens(maxTokens)
             .timeout(Duration.ofSeconds(timeoutSeconds))
             .cacheSystemMessages(true)  // Enable prompt caching for system messages
             .logRequests(true)
-            .logResponses(true)
-            .build();
+            .logResponses(true);
+
+        if (temperatureSupported) {
+            builder.temperature(temperature);
+        }
+
+        return builder.build();
     }
 
     /**
@@ -217,25 +226,34 @@ public class ChatModelFactory {
         String modelName = llm.getModels() != null && !llm.getModels().isEmpty() ? llm.getModels().get(0) : "";
         int maxTokens = llm.getMaxTokens() != null ? llm.getMaxTokens() : 8192;
 
+        LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
+
+        boolean temperatureSupported = capabilities.isSupported(LLMConstants.Fields.TEMPERATURE);
+
         log.info(LogMessages.LLM.LLM_PROVIDER_DETECTED)
             .field(LLMConstants.Fields.PROVIDER, LLMConstants.Provider.VERTEX_AI_ANTHROPIC)
             .field(LLMConstants.Fields.AUTH_TYPE, LLMConstants.AuthModes.ADC_JSON)
             .field(LLMConstants.Fields.MODEL, modelName)
             .field(LLMConstants.Fields.VERTEX_PROJECT_ID, projectId)
             .field(LLMConstants.Fields.VERTEX_LOCATION, location)
-            .field(LLMConstants.Fields.TEMPERATURE, llm.getTemperature())
+            .field(LLMConstants.Fields.TEMPERATURE, temperatureSupported ? llm.getTemperature() : "omitted (unsupported)")
             .field(LLMConstants.Fields.MAX_TOKENS, maxTokens)
             .log();
 
-        return VertexAiAnthropicChatModel.builder()
+        var builder = VertexAiAnthropicChatModel.builder()
             .project(projectId)
             .location(location)
             .modelName(modelName)
             .maxTokens(maxTokens)
             .credentials(credentials)
             .logRequests(true)
-            .logResponses(true)
-            .build();
+            .logResponses(true);
+
+        if (temperatureSupported && llm.getTemperature() != null) {
+            builder.temperature(llm.getTemperature().doubleValue());
+        }
+
+        return builder.build();
     }
 
     /** Reads a string value from {@code additionalConfig}, returning null if absent. */
