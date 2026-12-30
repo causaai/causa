@@ -28,8 +28,8 @@ class LLMUtilsTest {
     }
 
     @Nested
-    @DisplayName("supportsTemperature() Tests")
-    class SupportsTemperatureTests {
+    @DisplayName("verifyModelParams() Tests")
+    class VerifyModelParamsTests {
 
         @ParameterizedTest(name = "Model {0} rejects temperature (>= 4.7)")
         @ValueSource(strings = {
@@ -49,7 +49,9 @@ class LLMUtilsTest {
                 "anthropic.claude-opus-4-8"
         })
         void claudeModelsEqualOrAboveThreshold_doNotSupportTemperature(String modelName) {
-            assertThat(LLMUtils.supportsTemperature(modelName)).isFalse();
+            LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);            assertThat(capabilities.isSupported("temperature")).isFalse();
+            assertThat(capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)).isFalse();
+            assertThat(capabilities.isSupported("max_tokens")).isTrue();
         }
 
         @ParameterizedTest(name = "Model {0} supports temperature (< 4.7)")
@@ -70,7 +72,9 @@ class LLMUtilsTest {
                 "anthropic/claude-3.5-sonnet"
         })
         void claudeModelsBelowThreshold_supportTemperature(String modelName) {
-            assertThat(LLMUtils.supportsTemperature(modelName)).isTrue();
+            LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
+            assertThat(capabilities.isSupported("temperature")).isTrue();
+            assertThat(capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)).isTrue();
         }
 
         @ParameterizedTest(name = "Non-Claude model {0} supports temperature")
@@ -83,38 +87,19 @@ class LLMUtilsTest {
                 "gemini-1.5-pro"
         })
         void nonClaudeModels_supportTemperature(String modelName) {
-            assertThat(LLMUtils.supportsTemperature(modelName)).isTrue();
+            LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
+            assertThat(capabilities.isSupported("temperature")).isTrue();
+            assertThat(capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)).isTrue();
         }
 
         @Test
-        @DisplayName("null or blank model returns true")
+        @DisplayName("null or blank model returns default supported")
         void nullOrBlank_returnsTrue() {
-            assertThat(LLMUtils.supportsTemperature(null)).isTrue();
-            assertThat(LLMUtils.supportsTemperature("")).isTrue();
-            assertThat(LLMUtils.supportsTemperature("   ")).isTrue();
-        }
-    }
-
-    @Nested
-    @DisplayName("isParameterSupported() Tests")
-    class IsParameterSupportedTests {
-
-        @Test
-        @DisplayName("temperature parameter check delegates to supportsTemperature")
-        void temperatureParam_delegatesToSupportsTemperature() {
-            assertThat(LLMUtils.isParameterSupported("claude-opus-4.8", "temperature")).isFalse();
-            assertThat(LLMUtils.isParameterSupported("claude-opus-4.8", LLMConstants.Fields.TEMPERATURE)).isFalse();
-            assertThat(LLMUtils.isParameterSupported("claude-3-7-sonnet", "temperature")).isTrue();
-            assertThat(LLMUtils.isParameterSupported("gpt-4o", "temperature")).isTrue();
-        }
-
-        @Test
-        @DisplayName("other parameters default to supported")
-        void otherParams_returnTrue() {
-            assertThat(LLMUtils.isParameterSupported("claude-opus-4.8", "max_tokens")).isTrue();
-            assertThat(LLMUtils.isParameterSupported("claude-opus-4.8", "top_p")).isTrue();
-            assertThat(LLMUtils.isParameterSupported("claude-opus-4.8", null)).isTrue();
-            assertThat(LLMUtils.isParameterSupported("claude-opus-4.8", "")).isTrue();
+            assertThat(LLMUtils.verifyModelParams(null).isSupported("temperature")).isTrue();
+            assertThat(LLMUtils.verifyModelParams("").isSupported("temperature")).isTrue();
+            assertThat(LLMUtils.verifyModelParams("   ").isSupported("temperature")).isTrue();
+            assertThat(LLMUtils.verifyModelParams("gpt-4o").isSupported(null)).isTrue();
+            assertThat(LLMUtils.verifyModelParams("gpt-4o").isSupported("")).isTrue();
         }
     }
 
