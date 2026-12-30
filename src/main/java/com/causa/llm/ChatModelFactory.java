@@ -138,6 +138,11 @@ public class ChatModelFactory {
         LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
 
         boolean temperatureSupported = capabilities.isSupported(LLMConstants.Fields.TEMPERATURE);
+        if (!temperatureSupported && llm.getTemperature() != null) {
+            log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
+                .field(LLMConstants.Fields.MODEL, modelName)
+                .log();
+        }
 
         log.info(LogMessages.LLM.LLM_PROVIDER_DETECTED)
             .field(LLMConstants.Fields.PROVIDER, LLMConstants.Provider.ANTHROPIC)
@@ -229,6 +234,11 @@ public class ChatModelFactory {
         LLMUtils.ModelCapabilities capabilities = LLMUtils.verifyModelParams(modelName);
 
         boolean temperatureSupported = capabilities.isSupported(LLMConstants.Fields.TEMPERATURE);
+        if (!temperatureSupported && llm.getTemperature() != null) {
+            log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
+                .field(LLMConstants.Fields.MODEL, modelName)
+                .log();
+        }
 
         log.info(LogMessages.LLM.LLM_PROVIDER_DETECTED)
             .field(LLMConstants.Fields.PROVIDER, LLMConstants.Provider.VERTEX_AI_ANTHROPIC)

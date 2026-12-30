@@ -347,13 +347,26 @@ public class LangChainPromptSender implements PromptSender {
             if (request.maxTokens().isPresent()) {
                 builder.maxOutputTokens(request.maxTokens().get());
             }
-            if (request.temperature().isPresent() && capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)) {
-                builder.temperature(request.temperature().get());
+            if (request.temperature().isPresent()) {
+                if (capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)) {
+                    builder.temperature(request.temperature().get());
+                } else {
+                    log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
+                            .field(LLMConstants.Fields.MODEL, modelName)
+                            .log();
+                }
             }
         } else {
-            Double temp = (request.temperature().isPresent() && capabilities.isSupported(LLMConstants.Fields.TEMPERATURE))
-                    ? request.temperature().get()
-                    : null;
+            Double temp = null;
+            if (request.temperature().isPresent()) {
+                if (capabilities.isSupported(LLMConstants.Fields.TEMPERATURE)) {
+                    temp = request.temperature().get();
+                } else {
+                    log.warn(LogMessages.LLM.TEMPERATURE_NOT_SUPPORTED)
+                            .field(LLMConstants.Fields.MODEL, modelName)
+                            .log();
+                }
+            }
             ChatRequestParameters parameters = ChatRequestParameters.builder()
                     .maxOutputTokens(request.maxTokens().orElse(null))
                     .temperature(temp)
