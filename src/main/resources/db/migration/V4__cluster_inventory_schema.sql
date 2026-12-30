@@ -11,12 +11,12 @@
 --   2. cluster_workloads
 --   3. cluster_pods
 --
--- ID convention: {3-letter}_{3-letter}_{16-char-alphanumeric}
+-- ID convention: {3-letter}_{16-char-alphanumeric} (20 chars)
 -- VARCHAR(24)
 --
--- cluster_namespaces -> clu_nsp_<16>
--- cluster_workloads  -> clu_wkl_<16>
--- cluster_pods       -> clu_pod_<16>
+-- cluster_namespaces -> nsp_<16>
+-- cluster_workloads  -> wkl_<16>
+-- cluster_pods       -> pod_<16>
 --
 -- IDs are generated and validated by the application layer (IdUtils).
 --
