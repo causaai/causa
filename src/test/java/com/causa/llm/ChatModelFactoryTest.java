@@ -68,6 +68,38 @@ class ChatModelFactoryTest {
             assertThatThrownBy(() -> factory().chatModel())
                     .isInstanceOf(LLMException.class);
         }
+
+        @Test
+        @DisplayName("builds AnthropicChatModel successfully for Claude >= 4.7 with omitted temperature")
+        void buildsModel_forClaude48() {
+            var authConfig = new com.causa.core.domain.AuthConfig(
+                    "API_KEY", "sk-ant-test-key", null, null, null, null, null, null);
+            LlmConfig cfg = LlmConfig.builder()
+                    .id("llm_cnf_test")
+                    .provider(LlmProvider.ANTHROPIC)
+                    .url("https://api.anthropic.com")
+                    .models(List.of("claude-opus-4.8"))
+                    .authConfig(authConfig)
+                    .build();
+            when(llmConfigCache.getActive()).thenReturn(Optional.of(cfg));
+            assertThat(factory().chatModel()).isNotNull();
+        }
+
+        @Test
+        @DisplayName("builds AnthropicChatModel successfully for Claude < 4.7 with temperature")
+        void buildsModel_forClaude37() {
+            var authConfig = new com.causa.core.domain.AuthConfig(
+                    "API_KEY", "sk-ant-test-key", null, null, null, null, null, null);
+            LlmConfig cfg = LlmConfig.builder()
+                    .id("llm_cnf_test")
+                    .provider(LlmProvider.ANTHROPIC)
+                    .url("https://api.anthropic.com")
+                    .models(List.of("claude-3-7-sonnet"))
+                    .authConfig(authConfig)
+                    .build();
+            when(llmConfigCache.getActive()).thenReturn(Optional.of(cfg));
+            assertThat(factory().chatModel()).isNotNull();
+        }
     }
 
     @Nested
