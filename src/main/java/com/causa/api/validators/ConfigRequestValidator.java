@@ -64,7 +64,7 @@ public class ConfigRequestValidator {
         "OTHER",   ExternalRules.of(true, true,  List.of("token"),            List.of()),
         // Integrations — name required; url required for Slack (incoming webhook URL),
         // optional for Jira and GitHub (url is nullable in schema)
-        "SLACK",   ExternalRules.of(true, true,  List.of("token"),            List.of("channel")),
+        "SLACK",   ExternalRules.of(true, true,  List.of(),                   List.of("channel")),
         "JIRA",    ExternalRules.of(true, false, List.of("username", "token"), List.of("projectName")),
         "GITHUB",  ExternalRules.of(true, false, List.of("token"),             List.of("ownerRepo"))
     );
