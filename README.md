@@ -71,6 +71,8 @@ Instead of engineers manually collecting data from multiple tools, Causa deliver
 
 - ⚙️ **Dynamic Configuration** – Update operational settings securely without restarting the application.
 
+- 📣 **Multi-Channel Notifications** – Asynchronously sends root cause analysis results to Slack (via Block Kit webhooks) and Datadog (via Events v2 API) with deep links to the Causa UI once diagnostics complete and pass validation.
+
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

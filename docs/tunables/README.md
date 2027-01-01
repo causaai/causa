@@ -44,8 +44,8 @@ Each tunable in the guides below lists **every layer it is available at** so you
 
 | Table | Managed via | Contents |
 |---|---|---|
-| `generic_configs` | `PUT /api/v1/configs/generic` | Alert tuning, cluster identity, data retention days |
+| `generic_configs` | `PUT /api/v1/configs/generic` | Alert tuning, cluster identity, UI base URL (`UI_BASE_URL`), data retention days |
 | `llm_configs` | `PUT /api/v1/configs/llm/{provider}` | LLM provider settings, credentials, inference params |
-| `external_configs` | `PUT /api/v1/configs/observability/{platform}` and `PUT /api/v1/configs/integrations/{platform}` | Observability (Datadog, Instana) and integration (Slack, Jira, GitHub) configs |
+| `external_configs` | `PUT /api/v1/configs/observability/{platform}` and `PUT /api/v1/configs/integrations/{platform}` | Observability (Datadog, Instana) and integration (Slack, Jira, GitHub) configs. Active Slack and Datadog entries automatically receive diagnostic completion notifications |
 
 All three tables are backed by in-memory caches (`AppConfig`, `LlmConfigCache`, `ExternalConfigCache`). Any write triggers a PostgreSQL `LISTEN/NOTIFY` on `config_cache_channel`, which refreshes the cache on all running pods without a restart.
