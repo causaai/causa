@@ -189,6 +189,13 @@ class ConfigRequestValidatorTest {
         }
 
         @Test
+        @DisplayName("passes for SLACK request with no auth_config at all")
+        void passes_slackWithNullAuthConfig() {
+            ExternalConfigRequest req = externalRequest("slack-prod", "https://hooks.slack.com/services/...", null, Map.of("channel", "#alerts"));
+            assertThatNoException().isThrownBy(() -> validator.validateExternal("SLACK", req));
+        }
+
+        @Test
         @DisplayName("throws when channel is missing in additional_config for SLACK")
         void throws_missingChannel() {
             AuthConfig auth = new AuthConfig("WEBHOOK", null, null, null, null, null, null, null);
